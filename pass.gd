@@ -5,6 +5,7 @@ var path := PackedVector3Array()
 var chunks := {}
 var firs := []
 var limbs := []
+var brush = []
 var reflector = StandardMaterial3D.new()
 var snow := StandardMaterial3D.new()
 var bark := StandardMaterial3D.new()
@@ -58,7 +59,9 @@ func _init():
 	bark.albedo_texture = preload("res://textures/trunk.webp")
 	bark.albedo_color = Color("aaa199")
 	bark.uv1_triplanar = true
-	for j in 3: firs.append(species(j))
+	for j in 3:
+		firs.append(species(j))
+		brush.append(thicket(j))
 
 func at(s:float) -> Vector3:
 	var i = floori(s)
@@ -275,13 +278,81 @@ func timber(seed_value):
 	st.set_material(mat)
 	return st.commit()
 
+# Three silhouettes for low vegetation and exposed saplings. Each is built once.
+func thicket(kind):
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 932+kind
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var twig = Color("392e29")
+	var frost = Color("c2cdda")
+	var tree = kind==2
+	for j in (2 if tree else 9):
+		var a = j*2.4+rng.randf_range(-.4,.4)
+		var axis = Vector3(cos(a),0,sin(a))
+		var across = axis.cross(Vector3.UP)
+		var y = rng.randf_range(4.6,7.8) if tree else rng.randf_range(.43,1.3)*(kind+.8)
+		var foot = Vector3.DOWN*.35+axis*.14
+		var crown = axis*rng.randf_range(.35,1.02)+Vector3.UP*y
+		var pale = Color("a99f91") if tree else twig
+		var elbow = foot.lerp(crown,.47)+across*rng.randf_range(-.17,.23)
+		var radius = .084 if tree else .018
+		branch(st,foot,elbow.lerp(crown,.17),radius,pale,false)
+		branch(st,elbow,crown,radius*.61,pale,false)
+		for n in (16 if tree else 4):
+			var t = rng.randf_range(.24,.98)
+			var p = foot.lerp(elbow,t*2.) if t<.5 else elbow.lerp(crown,t*2.-1.)
+			var spread = axis.rotated(Vector3.UP,n*2.4)
+			var length = (1.-.7*t)*rng.randf_range(.45,1.0)*(2.1 if tree else .63)
+			var tip = p+spread*length+Vector3.UP*length*rng.randf_range(.14,1.1)
+			branch(st,p,tip,radius*.36,twig,false)
+			if rng.randf()>.24:
+				branch(st,p+Vector3.UP*radius*.4,tip+Vector3.UP*.014,.016 if tree else .027,frost,true)
+			for k in [-1,1]:
+				var bud = tip+spread.rotated(Vector3.UP,.76*k)*length*.33+Vector3.UP*length*rng.randf_range(-.4,.47)
+				branch(st,p.lerp(tip,.63),bud,.009,twig,false)
+	st.index()
+	var mat = StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = .89
+	st.set_material(mat)
+	return st.commit()
+
+func verge(node,start):
+	var rng = RandomNumberGenerator.new()
+	rng.seed = posmod(start,32000)+615
+	for kind in 3:
+		var transforms = []
+		for j in [17,9,6][kind]:
+			var s = start+rng.randf_range(0.,64.)
+			var side = -1. if j%2==0 else 1.
+			if side>0. and absf(fposmod(s+400.,800.)-438.)<14.: continue
+			var x = side*rng.randf_range(4.34+kind*.52,6.52+kind*1.1)
+			var p = at(s)+right(s)*x+Vector3.UP*(height(s,x)-.11)
+			var size = rng.randf_range(.52,1.24)
+			var basis = Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3(size,rng.randf_range(.58,1.22)*size,size))
+			transforms.append(Transform3D(basis,p))
+		if transforms.is_empty(): continue
+		var batch = MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = brush[kind]
+		batch.instance_count = transforms.size()
+		for j in transforms.size(): batch.set_instance_transform(j,transforms[j])
+		var patch = MultiMeshInstance3D.new()
+		patch.layers = 8
+		patch.multimesh = batch
+		update_boughs(patch)
+		node.add_child(patch)
+
 func height(s,x):
 	var r = absf(x)
 	var k = sin(s*TAU/32)+.5*sin(s*TAU/9.14285714+x*.75)
 	var powder = .06*sin(x*2.3+s*.63)+.037*cos(x*3.1-s*1.57)+.019*sin(4*x-2.7*s)
-	var bank = smoothstep(3.35,4.96,r+.19*k)
+	var bank = smoothstep(3.25,4.89,r+.21*k+.08*sin(.81*s+signf(x)))
 	var rise = .48+.13*k+.16*cos(s*.33+signf(x))+.18*sin(s*.87-x*.5)
-	var side = rise+powder+maxf(r-8,0)*(.23+.34*sin(s*TAU/800)*signf(x))
+	var lip = .27*exp(-pow((r-4.58-.22*k)*1.75,2))*(1.+.27*sin(s*.87+x)+.18*cos(s*3.1))
+	var side = rise+lip+powder*1.5+maxf(r-8,0)*(.23+.34*sin(s*TAU/800)*signf(x))
 	if x>0 and r<26:
 		side = lerpf(.16+powder*.2,side,smoothstep(8,15,absf(fposmod(s+400,800)-438)))
 	var rut = r-.9-.025*sin(s*TAU/8)*signf(x)
@@ -404,6 +475,7 @@ func build(index:int):
 	rng.seed = posmod(index,500)+331
 	terrain(node,start)
 	drift(node,start)
+	verge(node,start)
 	for type in 6:
 		var batch = MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
@@ -422,7 +494,7 @@ func build(index:int):
 			if side>0 and fposmod(s,800)<37 and x<15 and not (type==4 and i%2): continue
 			if side<0 and sin(s*TAU/1600)<-0.52: continue
 			var h = height(s,x)
-			var scale_y = rng.randf_range(.68,1.45)
+			var scale_y = rng.randf_range(.68,1.45)*(.99+.11*sin(s*.21+x))
 			if type==4 and i%2: scale_y = rng.randf_range(.077,.262)
 			if type==3 and i%3==0: scale_y *= .71
 			var radius = scale_y*rng.randf_range(.79,1.14)

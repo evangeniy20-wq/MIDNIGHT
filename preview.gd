@@ -20,25 +20,19 @@ func capture():
 	driver.parked = false
 	driver.set_physics_process(false)
 	driver.position_car()
-	await shot("ULTRA",5)
-	driver.menu(true)
-	driver.menu_action(15)
-	await shot("GRAPHICS",2)
-	driver.menu_action(4)
-	driver.parked = false
+	await shot("DRIVE",4)
+	driver.speed = 14.
+	driver.s = 86.
 	driver.high = true
 	driver.beams()
-	driver.speed = 14
-	driver.s = 86
 	driver.position_car()
-	await shot("FOREST",3)
-	driver.high = false
-	driver.beams()
-	driver.speed = 0
-	driver.s = 0
+	driver.flakes.advance(.16,-driver.car.global_basis.z*driver.speed)
+	await shot("FIRS",3)
+	driver.roof_light.visible = true
+	driver.look = Vector2(-.43,-.35)
 	driver.position_car()
-	var g = driver.graphics
-	g.values = g.PRESETS[0] + [2,0]
-	g.apply(driver)
-	await shot("MEDIUM",3)
+	await shot("DASH",2)
+	driver.look = Vector2(-1.75,-.29)
+	driver.position_car()
+	await shot("SEAT",2)
 	quit()

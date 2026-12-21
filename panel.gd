@@ -141,7 +141,7 @@ func _draw():
 	if driver.settings_open:
 		_settings(active)
 		return
-	text_at(Vector2(98,h*.24),"M I D N I G H T    /    0 5",18,AMBER)
+	text_at(Vector2(98,h*.24),"M I D N I G H T    /    0 6",18,AMBER)
 	text_at(Vector2(88,h*.37),"ПОЛНОЧЬ",90)
 	text_at(Vector2(98,h*.43),"Зимний перевал     /     32 км     /     BMW E39",19,Color("becada"))
 	for i in MAIN:

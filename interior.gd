@@ -62,13 +62,9 @@ func seat(parent,x,rear=false):
 func build(cockpit):
 	h = cockpit
 	seat_mesh = cushion_mesh()
-	cloth = h.paint("35373b",.73)
-	seam = h.paint("747375",.74)
-	carpet = h.paint("17181c",1)
-	cloth.normal_enabled = true
-	cloth.normal_texture = h.leather.normal_texture
-	cloth.uv1_scale = Vector3(3,3,3)
-	cloth.normal_scale = 1.08
+	cloth = h.Finish.surface("seat","48403b",Vector3(1.41,1.15,1.34),1.25,.47,.074)
+	seam = h.paint("91847d",.74)
+	carpet = h.Finish.surface("weave","202124",Vector3.ONE*2.4,1.21,.73,0.)
 	window = h.paint("627792",.17)
 	window.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	window.albedo_color = Color(.24,.31,.39,.075)
@@ -79,7 +75,7 @@ func build(cockpit):
 	h.box(self,Vector3(0,.64,1.667),Vector3(1.81,.878,.382),carpet)
 	h.box(self,Vector3(0,1.044,1.814),Vector3(1.812,.115,.651),h.rubber)
 	h.box(self,Vector3(0,.674,2.104),Vector3(1.81,.78,.72),h.black)
-	h.box(self,Vector3(0,1.679,.416),Vector3(1.715,.143,1.914),carpet)
+	h.box(self,Vector3(0,1.679,.416),Vector3(1.715,.143,1.914),h.wool)
 	h.box(self,Vector3(0,1.355,1.65),Vector3(1.63,.012,.94),window,Vector3(36,0,0))
 	for j in 10:
 		h.box(self,Vector3(0,1.12+j*.049,1.94-j*.0675),Vector3(1.53,.0014,.0014),h.trim)
@@ -90,9 +86,9 @@ func build(cockpit):
 		h.box(self,Vector3(x,.633,-.532),Vector3(.185,.845,1.52),h.black)
 		h.box(self,Vector3(side*.832,1.031,1.05),Vector3(.171,.123,1.39),h.leather)
 		h.box(self,Vector3(side*.802,1.367,.414),Vector3(.109,.721,.138),h.rubber,Vector3(0,0,side*7))
-		h.box(self,Vector3(side*.808,1.355,1.474),Vector3(.155,.893,.42),h.leather,Vector3(-39,0,side*6))
+		h.box(self,Vector3(side*.808,1.355,1.474),Vector3(.155,.893,.42),h.wool,Vector3(-39,0,side*6))
 		h.box(self,Vector3(side*.812,1.34,.16),Vector3(.006,.633,2.927),window,Vector3(0,0,side*7))
-		h.box(self,Vector3(side*.774,1.596,.426),Vector3(.124,.114,1.965),h.leather)
+		h.box(self,Vector3(side*.774,1.596,.426),Vector3(.124,.114,1.965),h.wool)
 		h.box(self,Vector3(side*.767,.906,1.026),Vector3(.04,.059,1.048),h.lacquer)
 		for z in [-.201,.991]:
 			pad(self,Vector3(side*.746,.726,z),Vector3(.145,.116,.71),cloth)

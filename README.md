@@ -1,7 +1,7 @@
 # MIDNIGHT
 Winter Night Driving Simulator
 
-Версия 0.5 для Godot 4.8 Standard, Forward+. Ночная поездка по кольцевой горной дороге. Проект генерирует мир при запуске. Для просмотра откройте project.godot и нажмите F5. В редакторе до запуска виден только корневой узел.
+Версия 0.6 для Godot 4.8 Standard, Forward+. Ночная поездка по кольцевой горной дороге. Проект генерирует мир при запуске. Для просмотра откройте project.godot и нажмите F5. В редакторе до запуска виден только корневой узел.
 
 ## Настройки графики
 
@@ -39,6 +39,8 @@ godot --headless --export-release "Windows Desktop" ../MIDNIGHT.exe
 - graphics.gd применяет настройки и хранит профили качества. drift.gdshader и powder.gdshader отвечают за позёмку и поверхность снега.
 - drive.gd управляет движением, камерами, светом, музыкой и звуком двигателя.
 - panel.gd рисует меню и приборную панель по мотивам E39 на текстурах приборов.
+- cabin_materials.gd и upholstery.gdshader задают цвет, рельеф, шероховатость и направление фактуры с учётом размера каждой детали.
+- snowfall.gd и snowfall.gdshader распределяют снег в мировых координатах. Длина следа зависит от скорости машины.
 - cockpit.gd создаёт объёмный салон, руль, центральную консоль и зеркало заднего вида.
 - interior.gd моделирует пол, кресла, задний ряд, остекление и камеры боковых зеркал.
 - windshield.gd рассчитывает выброс снега с обочины, оседание на стекле и траектории дворников.
@@ -50,8 +52,11 @@ godot --headless --export-release "Windows Desktop" ../MIDNIGHT.exe
 Текстуры [Poly Haven](https://polyhaven.com/license) под лицензией CC0, преобразованные в WebP для локального использования в игре
 
 - [Snow 02](https://polyhaven.com/a/snow_02) — цвет и микрорельеф снега.
-- [Leather White](https://polyhaven.com/a/leather_white) — фактура обивки.
-- [Black Walnut Veneer 01](https://polyhaven.com/a/black_walnut_veneer_01) — отделка центральной консоли.
+- [Brown Leather](https://polyhaven.com/a/brown_leather) — зерно кожи руля и мягких панелей.
+- [Fabric Leather 01](https://polyhaven.com/a/fabric_leather_01) — обивка со строчкой на сиденьях и дверях.
+- [Poly Wool Herringbone](https://polyhaven.com/a/poly_wool_herringbone) — ткань потолка, стоек и ковров.
+- [Leather White](https://polyhaven.com/a/leather_white) — мелкозернистое покрытие пластика и винила.
+- [Black Walnut Veneer 01](https://polyhaven.com/a/black_walnut_veneer_01) — лак и шпон на панели и дверях.
 - [Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks) — стены и ограды.
 - [Pine Bark](https://polyhaven.com/a/pine_bark) — текстура древесины.
 

@@ -24,7 +24,7 @@ var look := Vector2.ZERO
 var seat_height := 0.0
 var distance_back := 0.0
 var rpm := 790.0
-var flakes := CPUParticles3D.new()
+var flakes = preload("res://snowfall.gd").new()
 var phase := 0.0
 var status := ""
 var volume := 0.65
@@ -167,40 +167,6 @@ func _ready():
 	pool.light_volumetric_fog_energy = 0
 	beams()
 	car.add_child(flakes)
-	flakes.position = Vector3(0,6,-27)
-	flakes.amount = 2850
-	flakes.lifetime = 5.5
-	flakes.preprocess = 5.5
-	flakes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	flakes.emission_box_extents = Vector3(16,3,16)
-	flakes.direction = Vector3(0.2,-1,0)
-	flakes.spread = 12
-	flakes.gravity = Vector3(0,-0.23,0)
-	flakes.initial_velocity_min = 0.65
-	flakes.initial_velocity_max = 1.4
-	flakes.local_coords = true
-	flakes.scale_amount_min = .32
-	flakes.scale_amount_max = 1.23
-	flakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var flake = QuadMesh.new()
-	flake.size = Vector2(0.024,0.028)
-	var material = StandardMaterial3D.new()
-	material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-	material.distance_fade_min_distance = 1.9
-	material.distance_fade_max_distance = 3.2
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	var flake_image = Image.create(32,32,false,Image.FORMAT_RGBA8)
-	for y in 32:
-		for x in 32:
-			var r = Vector2(x-15.5,y-15.5).length()/16.0
-			flake_image.set_pixel(x,y,Color(1,1,1,1.-smoothstep(.15,1.,r)))
-	material.albedo_texture = ImageTexture.create_from_image(flake_image)
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = Color("baccdf")
-	material.emission_enabled = true
-	material.emission = Color("394356")
-	flake.material = material
-	flakes.mesh = flake
 	add_child(stereo)
 	add_child(motor)
 	stereo.finished.connect(next_song)
@@ -224,13 +190,13 @@ func _ready():
 	graphics.apply(self)
 
 func beams():
-	pool.light_energy = .92 if high else .56
+	pool.light_energy = .68 if high else .41
 	pool.rotation_degrees.x = -13 if high else -18
 	pool.spot_range = 68 if high else 38
 	for lamp in lamps:
 		lamp.spot_range = 104 if high else 56
-		lamp.light_energy = 8.4 if high else 4.65
-		lamp.light_volumetric_fog_energy = 3.2 if high else 2.45
+		lamp.light_energy = 6.7 if high else 4.22
+		lamp.light_volumetric_fog_energy = 2.1 if high else 1.93
 		lamp.spot_angle = 24. if high else 32.
 		lamp.rotation.x = deg_to_rad(-2.8 if high else -5.0)
 
@@ -296,7 +262,7 @@ func menu_action(hit):
 			roof_light.visible = cabin_lamp
 		9:
 			heavy_snow = not heavy_snow
-			flakes.amount = 6400 if heavy_snow else 2850
+			flakes.set_heavy(heavy_snow)
 		10:
 			if tracks.is_empty(): picker.popup_centered_ratio(.72)
 			else: stereo.stream_paused = not stereo.stream_paused
@@ -396,7 +362,6 @@ func drive(dt,gas,brake,hand,turn):
 
 func position_car():
 	road.stream(s)
-	flakes.gravity = Vector3(0,-0.23,minf(speed*.09,1.1))
 	car.position = road.at(s)+road.right(s)*offset
 	car.look_at(car.position+road.forward(s).rotated(Vector3.UP,-yaw))
 	var lean = clampf(spin*speed,-6,6)
@@ -416,6 +381,7 @@ func _physics_process(dt):
 	if parked: return
 	drive(dt,held(KEY_W) or held(KEY_UP),held(KEY_S) or held(KEY_DOWN),held(KEY_SPACE),int(held(KEY_D) or held(KEY_RIGHT))-int(held(KEY_A) or held(KEY_LEFT)))
 	position_car()
+	flakes.advance(dt,-car.global_basis.z*speed)
 	cabin.screen.advance(dt,offset,speed)
 
 func _process(_dt):
