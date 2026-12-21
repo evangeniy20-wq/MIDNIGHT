@@ -70,6 +70,14 @@ func _ready():
 	env.volumetric_fog_length = 65
 	env.volumetric_fog_albedo = Color("8495a8")
 	env.volumetric_fog_ambient_inject = 0.12
+	var mirror_env = env.duplicate()
+	mirror_env.ssr_enabled = false
+	mirror_env.ssao_enabled = false
+	mirror_env.volumetric_fog_enabled = false
+	mirror_env.glow_enabled = false
+	cabin.rear.get_camera_3d().environment = mirror_env
+	for entry in cabin.inside.side_views:
+		entry[1].environment = mirror_env
 	var moon = DirectionalLight3D.new()
 	add_child(moon)
 	moon.rotation_degrees = Vector3(-38,53,0)
@@ -80,7 +88,7 @@ func _ready():
 	moon.directional_shadow_blend_splits = true
 	moon.shadow_blur = 1.65
 	moon.light_angular_distance = 0.38
-	moon.light_cull_mask = 5
+	moon.light_cull_mask = 13
 	for side in [-1,1]:
 		var light = SpotLight3D.new()
 		car.add_child(light)
@@ -95,7 +103,7 @@ func _ready():
 		light.shadow_normal_bias = 0.38
 		light.shadow_bias = 0.035
 		light.light_size = 0.065
-		light.light_cull_mask = 5
+		light.light_cull_mask = 13
 		lamps.append(light)
 	# A broad road-only bounce compensates for shallow headlamp incidence on powder.
 	car.add_child(pool)

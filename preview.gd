@@ -20,13 +20,13 @@ func capture():
 	driver.parked = false
 	driver.set_physics_process(false)
 	driver.position_car()
-	await shot("COCKPIT",6)
+	await shot("COCKPIT",5)
 	driver.camera.rotation = Vector3(-.24,PI,0)
 	driver.camera.position = Vector3(0,1.395,-.08)
-	await shot("REAR",3)
+	await shot("REAR",2)
 	driver.look = Vector2(-.52,-1.18)
 	driver.position_car()
-	await shot("FLOOR",3)
+	await shot("FLOOR",2)
 	driver.look = Vector2.ZERO
 	driver.speed = 15
 	driver.offset = -3.64

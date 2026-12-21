@@ -2,7 +2,7 @@ extends Node3D
 # All coordinates are local to the vehicle. The glass is inclined about X.
 const ANGLE = 0.838
 const CENTER = Vector3(0,1.357,-.912)
-const COUNT = 520
+const COUNT = 780
 const MAX_MARKS = 104
 var loose = MultiMesh.new()
 var spots = MultiMesh.new()
@@ -10,6 +10,7 @@ var flying = []
 var marks = []
 var amount = 0.0
 var timer = 0.0
+var mist = []
 var blades = []
 var rng = RandomNumberGenerator.new()
 var hits = 0
@@ -50,6 +51,23 @@ func build(h):
 			im.set_pixel(x,y,Color(c,c,c,a))
 	im.generate_mipmaps()
 	var texture = ImageTexture.create_from_image(im)
+	# A diffuse plume below the sharper particles.
+	var haze = Image.create(64,64,false,Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var r = Vector2(x-32,y-32).length()/32
+			var fade = (1.0-smoothstep(.06,.98,r))*(.67+noise.get_noise_2d(x,y)*.25)
+			haze.set_pixel(x,y,Color(.63,.71,.83,fade))
+	for side in [-1,1]:
+		var mat = StandardMaterial3D.new()
+		mat.albedo_texture = ImageTexture.create_from_image(haze)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(1,1,1,0)
+		var quad = QuadMesh.new()
+		quad.size = Vector2(1.54,1.13)
+		var obj = h.place(self,quad,Vector3(side*.74,1.18,-1.55),mat)
+		mist.append([obj,mat,side])
 	make_batch(loose,COUNT,texture)
 	make_batch(spots,MAX_MARKS,texture)
 	var glass = QuadMesh.new()
@@ -64,12 +82,12 @@ void fragment(){
 	vec2 uv = UV;
 	float edge = max(abs(uv.x-.5)*2., abs(uv.y-.5)*2.);
 	float frost = smoothstep(.85,1.04,edge+.046*texture(grain,uv*vec2(8.,4.)).r);
-	vec2 reflected = (uv-vec2(.285,.853))*vec2(3.55,-4.75)+vec2(.5)+VIEW.xy*.18;
+	vec2 reflected = (uv-vec2(.28,.778))*vec2(3.55,-4.75)+vec2(.5)+VIEW.xy*.18;
 	float mask = (1.-smoothstep(.41,.5,abs(reflected.x-.5)))*(1.-smoothstep(.39,.5,abs(reflected.y-.5)));
 	vec3 glow = texture(instruments,reflected).rgb*mask;
 	float dust = texture(grain,uv*vec2(19.,9.)).r;
 	ALBEDO = vec3(.085,.135,.205)+glow*.55+frost*.25;
-	ALPHA = .012+.018*dust+.22*frost+.17*glow.r;
+	ALPHA = .012+.018*dust+.22*frost+.26*glow.r;
 }
 """
 	var material = ShaderMaterial.new()
@@ -99,12 +117,18 @@ func launch(side,intensity):
 	var hit = CENTER+target.rotated(Vector3.RIGHT,ANGLE)
 	var t = rng.randf_range(.16,.33)/(0.8+intensity*.56)
 	var v = (hit-start)/t + Vector3.UP*4.9*t
-	var radius = rng.randf_range(.012,.065)
+	var radius = .006+.049*pow(rng.randf(),2.3)
 	flying.append([start,v,t,target,radius])
 
 func advance(dt,offset,speed):
 	var intensity = smoothstep(2.62,3.8,absf(offset))*smoothstep(1.6,13.0,speed)
-	amount += dt*intensity*800
+	for entry in mist:
+		var ratio = intensity if signf(offset)==entry[2] else 0.0
+		var strength = lerpf(entry[1].albedo_color.a,ratio*.72,1.0-exp(-dt*9))
+		entry[1].albedo_color = Color(1,1,1,strength)
+		entry[0].position.y = 1.03+.47*strength
+		entry[0].rotation.z += entry[2]*dt*.82
+	amount += dt*intensity*1220
 	while amount>=1:
 		if flying.size()<COUNT: launch(signf(offset),intensity)
 		amount -= 1
@@ -115,15 +139,15 @@ func advance(dt,offset,speed):
 		f[2] -= dt
 		if f[2]<=0:
 			hits += 1
-			if marks.size()<MAX_MARKS and rng.randf()<.44:
-				marks.append([f[3],f[4]*rng.randf_range(.55,1.7),rng.randf_range(1.8,4.2),rng.randf()*TAU])
+			if marks.size()<MAX_MARKS and rng.randf()<.34:
+				marks.append([f[3],f[4]*rng.randf_range(.65,1.52),rng.randf_range(1.8,4.2),rng.randf()*TAU])
 				if wipe_delay<0 and timer<=0: wipe_delay = .68
 			flying.remove_at(i)
 	loose.visible_instance_count = flying.size()
 	for i in flying.size():
 		var f = flying[i]
-		loose.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3(f[4],f[4]*1.3,1)),f[0]))
-		loose.set_instance_color(i,Color(.81,.88,.99,.78))
+		loose.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3(f[4],f[4]*1.4+.004,1)),f[0]))
+		loose.set_instance_color(i,Color(.78,.85,.94,.65))
 	if wipe_delay>=0:
 		wipe_delay -= dt
 		if wipe_delay<=0: wipe()
@@ -144,4 +168,4 @@ func advance(dt,offset,speed):
 		var point = CENTER+(m[0]+Vector3(0,0,.005)).rotated(Vector3.RIGHT,ANGLE)
 		var rot = Basis(Vector3.RIGHT,ANGLE)*Basis(Vector3.BACK,m[3])
 		spots.set_instance_transform(i,Transform3D(rot.scaled(Vector3.ONE*m[1]),point))
-		spots.set_instance_color(i,Color(.79,.85,.96,.8*minf(1,m[2])))
+		spots.set_instance_color(i,Color(.67,.75,.88,.68*minf(1,m[2])))

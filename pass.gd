@@ -170,12 +170,13 @@ func branch(st,start,end,radius,tint,bulge):
 	var normals = []
 	for j in 5:
 		var t = j*.25
-		var thick = lerpf(1.0,.07,t) if not bulge else [.16,.9,1.0,.65,.045][j]
-		var mid = start.lerp(end,t)+up*radius*sin(t*PI)*.44
+		var thick = lerpf(1.0,.07,t) if not bulge else [.15,.88,1.0,.83,.07][j]
+		var mid = start.lerp(end,t)+up*radius*sin(t*PI)*.82
 		for i in 7:
 			var a = TAU*i/7.0
 			var n = across*cos(a)+up*sin(a)
-			points.append(mid+(across*cos(a)+up*sin(a)*(.7 if bulge else 1.0))*radius*thick)
+			var variation = 1.0+.21*sin(i*8.3+j*5.13+start.y*19.0) if bulge else 1.0
+			points.append(mid+(across*cos(a)+up*sin(a)*(.84 if bulge else 1.0))*radius*thick*variation)
 			normals.append((n+direction*(t-.5)*.8).normalized())
 	for j in 4:
 		for i in 7:
@@ -196,18 +197,21 @@ func timber(seed_value):
 		var axis = Vector3(cos(a),0,sin(a))
 		var across = axis.cross(Vector3.UP)
 		var h = .95+j*.196
-		var reach = (1-h/15.75)*rng.randf_range(2.45,3.55)
+		var reach = (1-h/15.75)*rng.randf_range(2.15,3.04)
 		var root = Vector3.UP*h
 		var tip = root+axis*reach-Vector3.UP*reach*rng.randf_range(.27,.53)
 		branch(st,root,tip,.05,Color("28241e"),false)
 		for side in [-1,1]:
 			var p = root.lerp(tip,rng.randf_range(.34,.61))
-			var q = tip+across*side*reach*.13+Vector3.DOWN*.13
-			var w = .045+.06*reach
-			branch(st,p,q,w,Color("192926"),true)
-			var tint = Color("acbdd0")*rng.randf_range(.53,.87)
+			var q = tip+across*side*reach*rng.randf_range(.04,.18)+Vector3.DOWN*rng.randf_range(.1,.45)
+			var w = .038+.046*reach
+			branch(st,p,q,w,Color("131d24"),true)
+			var tint = Color("9da9b7")*rng.randf_range(.42,.74)
 			tint.a = 1
 			branch(st,p+Vector3.UP*w*.83,q+Vector3.UP*w*.46,w*1.03,tint,true)
+			var fork = p.lerp(q,rng.randf_range(.35,.76))
+			var drop = fork+across*side*w*1.3+Vector3.DOWN*w*1.86+axis*w*.76
+			branch(st,fork+Vector3.UP*w*.86,drop,w*.73,tint,true)
 	st.index()
 	var mat = StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
@@ -230,7 +234,27 @@ func height(s,x):
 	var drift = .045*exp(-x*x*3)+.017*sin(s*.62+x*2.4)+powder*.13
 	return lerpf(track+drift+smoothstep(2.4,4.0,r)*.11,side,bank)
 
-func terrain(node,start):
+# Only pure geometry math runs off-thread. The main thread owns resources/nodes.
+var worker = Thread.new()
+var baking = -1000000
+var ready_data = {}
+
+func _process(_delta):
+	if worker.is_started():
+		if worker.is_alive(): return
+		ready_data[baking] = worker.wait_to_finish()
+	for k in ready_data.keys():
+		if k<last-3 or k>last+6: ready_data.erase(k)
+	for upcoming in [last+6,last-3]:
+		if not ready_data.has(upcoming):
+			baking = upcoming
+			worker.start(bake.bind(upcoming*STEP))
+			return
+
+func _exit_tree():
+	if worker.is_started(): worker.wait_to_finish()
+
+func bake(start):
 	var widths = [-65.,-26.,-16.,-11.,-8.,-6.8,-6.,-5.5,-5.15,-4.85,-4.55,-4.25]
 	var edge = widths.size()
 	for n in 41: widths.append((n-20)*.2)
@@ -267,6 +291,14 @@ func terrain(node,start):
 	data[Mesh.ARRAY_NORMAL] = normals
 	data[Mesh.ARRAY_TANGENT] = tangents
 	data[Mesh.ARRAY_TEX_UV] = uvs
+	return [data,indices]
+
+func terrain(node,start):
+	var key = floori(start/float(STEP))
+	var prepared = ready_data[key] if ready_data.has(key) else bake(start)
+	ready_data.erase(key)
+	var data = prepared[0]
+	var indices = prepared[1]
 	var mesh = ArrayMesh.new()
 	for layer in 2:
 		data[Mesh.ARRAY_INDEX] = indices[layer]
@@ -299,7 +331,7 @@ func build(index:int):
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.mesh = firs[type]
 		var transforms = []
-		var near = []
+		var near = [[],[],[],[]]
 		for i in 38:
 			var s = start+rng.randf()*64
 			var side = 1 if i%2 else -1
@@ -311,21 +343,25 @@ func build(index:int):
 			var basis = Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(0.63,1.48))
 			var tree_pose = Transform3D(basis,at(s)+right(s)*x+Vector3.UP*(h-.33))
 			transforms.append(tree_pose)
-			if absf(x)<10.3: near.append(tree_pose)
+			if absf(x)<9.8: near[floori((s-start)/16.0)%4].append(tree_pose)
 		batch.instance_count = transforms.size()
 		for i in transforms.size(): batch.set_instance_transform(i,transforms[i])
 		var group = MultiMeshInstance3D.new()
 		group.multimesh = batch
 		node.add_child(group)
-		if near.size():
+		for cluster in near:
+			if cluster.is_empty(): continue
 			var detailed = MultiMesh.new()
 			detailed.transform_format = MultiMesh.TRANSFORM_3D
 			detailed.mesh = limbs[type]
-			detailed.instance_count = near.size()
-			for i in near.size(): detailed.set_instance_transform(i,near[i])
+			detailed.instance_count = cluster.size()
+			for i in cluster.size(): detailed.set_instance_transform(i,cluster[i])
 			var branches = MultiMeshInstance3D.new()
 			branches.multimesh = detailed
-			branches.visibility_range_end = 69.0
+			# Main camera sees the boughs. The silhouette casts the tree shadow.
+			branches.layers = 8
+			branches.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			branches.visibility_range_end = 39.0
 			branches.visibility_range_end_margin = 5.0
 			node.add_child(branches)
 	var offset = posmod(38-start,800)
