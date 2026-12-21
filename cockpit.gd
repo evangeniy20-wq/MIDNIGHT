@@ -179,8 +179,8 @@ func build(driver):
 		for j in 6:
 			box(self,Vector3(.705*side,1.003+j*.009,-.701),Vector3(.123,.0025,.013),trim)
 		rod(self,Vector3(.85*side,1.069,-.79),Vector3(1.02*side,1.12,-.79),.028,rubber)
-		oval(self,Vector3(side*1.04,1.143,-.793),Vector3(.268,.159,.124),black)
-		oval(self,Vector3(side*1.04,1.145,-.773),Vector3(.241,.136,.105),paint("394861",.15))
+		oval(self,Vector3(side*1.015,1.144,-.793),Vector3(.284,.158,.121),black).rotation_degrees.y = -side*24
+
 		var a = Vector3(side*0.86,1.007,-1.227)
 		var b = Vector3(side*0.746,1.654,-0.487)
 		rod(self,a,b,0.061,leather)
@@ -212,10 +212,21 @@ func build(driver):
 	glass.mesh.flip_faces = true
 	glass.scale.x = -1
 	glass.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var side_glass = surface(self,Vector3(-1.015,1.145,-.699),Vector2(.155,.092),rear.get_texture(),.63,Vector3(0,13,0))
-	side_glass.mesh.flip_faces = true
-	side_glass.scale.x = -1
-	side_glass.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Elliptical inset follows the shell, so no rectangular corners protrude.
+	var inset = SurfaceTool.new()
+	inset.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 48:
+		for point in [Vector2.ZERO,Vector2.RIGHT.rotated(TAU*(i+1)/48),Vector2.RIGHT.rotated(TAU*i/48)]:
+			inset.set_uv(Vector2(.5-.49*point.x,.5-.49*point.y))
+			inset.set_normal(Vector3.BACK)
+			inset.add_vertex(Vector3(point.x*.107,point.y*.057,0))
+	var reflection = StandardMaterial3D.new()
+	reflection.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	reflection.albedo_texture = rear.get_texture()
+	reflection.albedo_color = Color(.73,.78,.85)
+	reflection.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for side in [-1,1]:
+		place(self,inset.commit(),Vector3(side*.986,1.144,-.733),reflection,Vector3(0,-side*24,0))
 	var bounce = OmniLight3D.new()
 	add_child(bounce)
 	bounce.position = Vector3(-.32,1.56,-.63)

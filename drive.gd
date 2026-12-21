@@ -79,7 +79,7 @@ func _ready():
 		light.position = Vector3(side*0.68,0.82,-1.45)
 		light.rotation_degrees = Vector3(-5,-side*7,0)
 		light.light_color = Color("ffe6c8")
-		light.spot_angle = 31
+		light.spot_angle = 35
 		light.spot_attenuation = 0.52
 		light.spot_angle_attenuation = 1.65
 		light.shadow_enabled = true
@@ -137,12 +137,12 @@ func _ready():
 	position_car()
 
 func beams():
-	pool.light_energy = 2.5 if high else 1.65
+	pool.light_energy = 1.82 if high else 1.26
 	pool.rotation_degrees.x = -13 if high else -18
 	pool.spot_range = 68 if high else 38
 	for lamp in lamps:
 		lamp.spot_range = 104 if high else 56
-		lamp.light_energy = 8.6 if high else 5.6
+		lamp.light_energy = 7.6 if high else 4.65
 		lamp.rotation.x = deg_to_rad(-2.8 if high else -5.0)
 
 func load_list(files:PackedStringArray):

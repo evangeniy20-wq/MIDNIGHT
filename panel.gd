@@ -45,7 +45,9 @@ func _draw():
 			draw_line(p,p+Vector2(side*9,-28),AMBER,2,true)
 			text_at(p+Vector2(0,17),"°C" if side<0 else "L",11,AMBER,true)
 		var gear = "AUTO" if driver.cruise else "R" if driver.speed<0 else "D"
-		text_at(Vector2(0,92),"%s    %03d km/h    %05.2f km" % [gear,roundi(absf(driver.speed)*3.6),fposmod(driver.s,32000)/1000],18,AMBER,true)
+		text_at(Vector2(-97,41),"%03d" % roundi(absf(driver.speed)*3.6),21,AMBER,true)
+		text_at(Vector2(97,41),gear,18,AMBER,true)
+		text_at(Vector2(226,43),"%05.2f km" % (fposmod(driver.s,32000)/1000),14,AMBER,true)
 		if driver.high: text_at(Vector2(0,-55),"≡D",19,Color.SKY_BLUE,true)
 		return
 	if kind==2:
