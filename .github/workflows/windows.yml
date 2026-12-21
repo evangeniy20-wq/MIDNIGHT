@@ -36,3 +36,20 @@ jobs:
           path: ${{ runner.temp }}/MIDNIGHT.exe
           if-no-files-found: error
           retention-days: 7
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render cockpit under Mesa
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth mesa-vulkan-drivers
+          cd "$RUNNER_TEMP"
+          curl -fLsS --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o engine.zip
+          unzip -q engine.zip
+          mv Godot_v4.8-stable_linux.x86_64 godot
+          chmod +x godot
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/godot" --headless --import
+          xvfb-run -a "$RUNNER_TEMP/godot" --audio-driver Dummy --resolution 1280x720 --script preview.gd

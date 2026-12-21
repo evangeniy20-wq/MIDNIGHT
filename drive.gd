@@ -1,6 +1,7 @@
 extends Node3D
 var road = preload("res://pass.gd").new()
 var hud = preload("res://panel.gd").new()
+var cabin = preload("res://cockpit.gd").new()
 var car := Node3D.new()
 var camera := Camera3D.new()
 var lamps := []
@@ -29,7 +30,9 @@ func _ready():
 	add_child(road)
 	add_child(car)
 	car.add_child(camera)
-	camera.position = Vector3(-0.25,1.42,0)
+	camera.position = Vector3(-0.36,1.36,0)
+	car.add_child(cabin)
+	cabin.build(self)
 	camera.fov = 63
 	camera.far = 375
 	var world = WorldEnvironment.new()
@@ -40,34 +43,44 @@ func _ready():
 	env.sky = Sky.new()
 	var sky = ProceduralSkyMaterial.new()
 	sky.sky_top_color = Color("020716")
-	sky.sky_horizon_color = Color("354d73")
-	sky.ground_horizon_color = Color("354d73")
+	sky.sky_horizon_color = Color("1c2f4d")
+	sky.ground_horizon_color = Color("1c2f4d")
 	sky.sun_angle_max = 0.0
 	env.sky.sky_material = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("597aaf")
-	env.ambient_light_energy = 0.32
+	env.ambient_light_color = Color("6989b5")
+	env.ambient_light_energy = 0.19
 	env.fog_enabled = true
-	env.fog_density = 0.013
-	env.fog_light_color = Color("233857")
+	env.fog_density = 0.014
+	env.fog_light_color = Color("263950")
 	env.fog_sky_affect = 0.25
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
+	env.glow_intensity = 0.45
+	env.ssao_enabled = true
+	env.ssao_radius = 0.45
+	env.ssao_intensity = 1.4
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.007
+	env.volumetric_fog_length = 65
+	env.volumetric_fog_albedo = Color("8495a8")
+	env.volumetric_fog_ambient_inject = 0.12
 	var moon = DirectionalLight3D.new()
 	add_child(moon)
 	moon.rotation_degrees = Vector3(-38,53,0)
 	moon.light_color = Color("8ba7d9")
-	moon.light_energy = 0.13
+	moon.light_energy = 0.06
 	for side in [-1,1]:
 		var light = SpotLight3D.new()
 		car.add_child(light)
 		light.position = Vector3(side*0.68,0.82,-1.45)
 		light.rotation_degrees = Vector3(-5,-side*7,0)
 		light.light_color = Color("ffe6c8")
-		light.spot_angle = 33
-		light.spot_attenuation = 0.7
+		light.spot_angle = 31
+		light.spot_attenuation = 0.52
 		light.spot_angle_attenuation = 1.65
-		light.shadow_enabled = side==1
+		light.shadow_enabled = true
+		light.light_cull_mask = 1
 		lamps.append(light)
 	beams()
 	car.add_child(flakes)
@@ -114,7 +127,7 @@ func _ready():
 func beams():
 	for lamp in lamps:
 		lamp.spot_range = 104 if high else 56
-		lamp.light_energy = 7.0 if high else 4.2
+		lamp.light_energy = 10.5 if high else 6.7
 		lamp.rotation.x = deg_to_rad(-2.8 if high else -5.0)
 
 func load_list(files:PackedStringArray):
@@ -150,7 +163,7 @@ func menu(value):
 func _input(e):
 	if picker.visible: return
 	if e is InputEventMouseMotion and not parked:
-		look = (look-e.relative*0.002).clamp(Vector2(-0.78,-0.28),Vector2(0.78,0.35))
+		look = (look-e.relative*0.002).clamp(Vector2(-1.14,-0.54),Vector2(1.14,0.35))
 	if e is InputEventMouseButton and e.pressed:
 		if e.button_index==MOUSE_BUTTON_RIGHT: look = Vector2.ZERO
 		if parked and e.button_index==MOUSE_BUTTON_LEFT:
@@ -208,10 +221,10 @@ func drive(dt,gas,brake,hand,turn):
 	var drag = 0.003*speed*absf(speed)+maxf(absf(offset)-2.85,0)*speed
 	speed = clampf(speed+(acceleration-drag)*dt,-4.8,36)
 	if absf(speed)<0.1 and (hand or not (gas or brake or cruise)): speed = 0
-	steer = lerpf(steer,desired,1-exp(-dt*(6.0 if cruise or not turn else 3.6)))
-	var grip = (1.5 if hand else 3.4 if brake else 5.0)/maxf(1,speed*speed)
-	var curvature = steer*(0.25 if cruise else 0.17/(1+0.013*speed*speed))
-	spin = lerpf(spin,speed*clampf(curvature,-grip,grip),1-exp(-dt*(2.3 if hand else 6)))
+	steer = lerpf(steer,desired,1-exp(-dt*(6.0 if cruise else 7.5 if not turn else 4.65)))
+	var grip = (1.5 if hand else 3.4 if brake else 5.0 if cruise else 5.35)/maxf(1,speed*speed)
+	var curvature = steer*(0.25 if cruise else 0.178/(1+0.013*speed*speed))
+	spin = lerpf(spin,speed*clampf(curvature,-grip,grip),1-exp(-dt*(2.3 if hand else 6.0 if cruise else 7.6)))
 	yaw = clampf(yaw+(spin-k*speed)*dt,-0.8,0.8)
 	offset += speed*sin(yaw)*dt
 	s += speed*cos(yaw)*dt
@@ -227,8 +240,11 @@ func position_car():
 	flakes.gravity = Vector3(0,-0.23,speed*0.24)
 	car.position = road.at(s)+road.right(s)*offset
 	car.look_at(car.position+road.forward(s).rotated(Vector3.UP,-yaw))
-	camera.rotation = Vector3(look.y-0.045,look.x,spin*speed*0.004)
-	camera.position.y = 1.42+sin(s*1.72)*minf(0.009,absf(speed)*0.0007)
+	var lean = clampf(spin*speed,-6,6)
+	camera.rotation = Vector3(look.y-0.055,look.x-spin*0.075,lean*0.003)
+	camera.position.x = -0.36-lean*0.004-0.095*sin(look.x)
+	camera.position.z = 0.095*(1.0-cos(look.x))
+	camera.position.y = 1.36+sin(s*1.72)*minf(0.003,absf(speed)*0.00025)
 
 func _physics_process(dt):
 	if parked: return
@@ -237,6 +253,7 @@ func _physics_process(dt):
 
 func _process(_dt):
 	hud.queue_redraw()
+	cabin.sync(self)
 	if not motor.playing: return
 	var playback = motor.get_stream_playback()
 	if playback is AudioStreamGeneratorPlayback:
