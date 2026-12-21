@@ -144,10 +144,10 @@ func side_camera(side):
 	side_views.append([vp,cam,side])
 	return vp.get_texture()
 
-func sync(driver):
+func sync(driver,refresh=false):
 	driver_seat.position = Vector3(0,driver.seat_height,driver.distance_back)
 	for data in side_views:
 		var side = data[2]
-		if Engine.get_process_frames()%4==2+side:
+		if refresh or Engine.get_process_frames()%4==2+side:
 			data[1].global_transform = global_transform*Transform3D(Basis(Vector3.UP,PI+side*.31).rotated(Vector3.RIGHT,.105),Vector3(side*1.04,1.156,-.762))
 			data[0].render_target_update_mode = SubViewport.UPDATE_ONCE

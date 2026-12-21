@@ -220,8 +220,8 @@ func _ready():
 	hud.driver = self
 	layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	graphics.apply(self)
 	position_car()
+	graphics.apply(self)
 
 func beams():
 	pool.light_energy = .92 if high else .56

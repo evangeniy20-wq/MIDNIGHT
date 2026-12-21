@@ -90,12 +90,13 @@ func apply(driver,changed=-1):
 	if changed in [-1,5]:
 		env.ssr_enabled = values[5]>0
 		env.ssr_max_steps = [32,96,192][values[5]]
-		RenderingServer.environment_set_ssr_roughness_quality([0,2,3][values[5]])
 	if changed in [-1,6]:
 		var quality = values[6]
 		driver.cabin.rear.size = [Vector2i(520,140),Vector2i(832,224),Vector2i(1248,336)][quality]
 		for data in driver.cabin.inside.side_views:
 			data[0].size = [Vector2i(280,152),Vector2i(448,244),Vector2i(672,366)][quality]
+		# Resizing invalidates the render targets. Refresh all three on the next draw.
+		driver.cabin.sync(driver,true)
 	if changed in [-1,7]:
 		for mat in [driver.road.ground,driver.road.snowbank]:
 			mat.set_shader_parameter("detail",values[7])

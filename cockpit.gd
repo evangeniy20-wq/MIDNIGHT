@@ -280,11 +280,11 @@ func build(driver):
 	warm.omni_range = .37
 	warm.light_energy = .18
 
-func sync(driver):
-	inside.sync(driver)
+func sync(driver,refresh=false):
+	inside.sync(driver,refresh)
 	wheel.rotation.z = -driver.steer*1.52
 	instruments.queue_redraw()
-	if Engine.get_process_frames()%2==0:
+	if refresh or Engine.get_process_frames()%2==0:
 		radio.queue_redraw()
 		var cam = rear.get_camera_3d()
 		if cam:
