@@ -110,7 +110,7 @@ func steering():
 		var point = Vector3(cos(theta)*.169,sin(theta)*.169,.0142)
 		box(wheel,point,Vector3(.0011,.005,.0008),trim,Vector3(0,0,rad_to_deg(theta)+26))
 	box(wheel,Vector3(0,-0.124,-0.01),Vector3(0.061,0.111,0.032),trim)
-	oval(wheel,Vector3.ZERO,Vector3(0.222,0.18,0.067),leather)
+	oval(wheel,Vector3.ZERO,Vector3(0.208,0.146,0.067),leather)
 	rim(wheel,Vector3(0,0,0.033),0.025,0.0016,silver)
 	rod(wheel,Vector3(0,0,0.029),Vector3(0,0,0.034),0.024,black)
 	for i in 4:
@@ -123,7 +123,7 @@ func steering():
 		place(wheel,st.commit(),Vector3.ZERO,paint("3285cb" if i%2 else "eeeeee",0.3))
 
 func dashboard(driver):
-	box(self,Vector3(0,0.876,-0.99),Vector3(1.82,0.43,0.49),black)
+	box(self,Vector3(0,0.876,-1.03),Vector3(1.82,0.43,0.49),black)
 	oval(self,Vector3(0,1.045,-1.052),Vector3(2.12,0.146,0.60),leather)
 	oval(self,Vector3(SEAT,1.083,-1.022),Vector3(0.53,0.256,0.522),leather)
 	box(self,Vector3(SEAT,1.082,-0.791),Vector3(0.443,0.171,0.068),black,Vector3(-12,0,0))
@@ -170,7 +170,7 @@ func build(driver):
 	dashboard(driver)
 	steering()
 	box(self,Vector3(0,1.674,0.121),Vector3(1.75,0.125,1.32),black)
-	box(self,Vector3(0,1.655,-0.524),Vector3(1.66,0.08,0.11),leather)
+	box(self,Vector3(0,1.655,-0.524),Vector3(1.66,0.08,0.11),rubber)
 	box(self,Vector3(0,0.982,-1.818),Vector3(1.76,0.13,1.41),paint("172337",0.27,0.55),Vector3(-5,0,0))
 	# Door caps, weather seals, exterior mirrors and corner air outlets.
 	for side in [-1,1]:
@@ -197,7 +197,7 @@ func build(driver):
 	add_child(mirror)
 	mirror.position = Vector3(0,1.563,-.675)
 	mirror.rotation_degrees = Vector3(11,-13,0)
-	rod(self,Vector3(0,1.64,-.70),mirror.position+Vector3(0,0,-.013),.016,black)
+	rod(self,Vector3(0,1.694,-.70),mirror.position+Vector3(0,0,-.013),.016,black)
 	box(mirror,Vector3.ZERO,Vector3(.264,.078,.031),rubber)
 	rear = SubViewport.new()
 	rear.size = Vector2i(448,128)
@@ -212,7 +212,7 @@ func build(driver):
 	glass.mesh.flip_faces = true
 	glass.scale.x = -1
 	glass.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var side_glass = surface(self,Vector3(-1.04,1.145,-.718),Vector2(.192,.101),rear.get_texture(),.63,Vector3(0,22,0))
+	var side_glass = surface(self,Vector3(-1.015,1.145,-.699),Vector2(.155,.092),rear.get_texture(),.63,Vector3(0,13,0))
 	side_glass.mesh.flip_faces = true
 	side_glass.scale.x = -1
 	side_glass.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED

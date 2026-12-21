@@ -180,7 +180,7 @@ func build(index:int):
 		for i in 32:
 			for j in widths.size()-1:
 				if road != (j>=8 and j<24): continue
-				for corner in [0,1,2,2,1,3]:
+				for corner in [0,2,1,2,3,1]:
 					var col = j+(corner%2)
 					var row = i+(corner>>1)
 					st.set_uv(Vector2(widths[col]/8.0+0.5,row/4.0))
@@ -189,7 +189,7 @@ func build(index:int):
 					var up = x_axis.cross(along).normalized()
 					if up.y<0: up = -up
 					st.set_normal(up)
-					st.set_tangent(Plane(x_axis,1))
+					st.set_tangent(Plane(x_axis,-1))
 					st.add_vertex(rows[row][col])
 		var mesh = MeshInstance3D.new()
 		mesh.mesh = st.commit()

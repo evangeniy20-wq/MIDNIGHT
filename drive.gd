@@ -137,7 +137,7 @@ func _ready():
 	position_car()
 
 func beams():
-	pool.light_energy = 5.2 if high else 4.4
+	pool.light_energy = 2.5 if high else 1.65
 	pool.rotation_degrees.x = -13 if high else -18
 	pool.spot_range = 68 if high else 38
 	for lamp in lamps:
