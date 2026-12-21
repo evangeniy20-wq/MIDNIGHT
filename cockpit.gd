@@ -12,10 +12,10 @@ var black = Finish.surface("vinyl","1e2125",Vector3.ONE*2.8,1.35,.67,0.)
 var trim = Finish.surface("vinyl","414446",Vector3.ONE*3.,1.15,.54,.04)
 var rubber = Finish.surface("vinyl","101315",Vector3.ONE*3.6,.65,.79,0.)
 var silver = paint("b0aeaa",.31,.74)
-var leather = Finish.surface("hide","333236",Vector3.ONE*1.52,1.32,.56,.05)
-var grip = Finish.surface("hide","302d2d",Vector3.ONE*1.93,1.58,.42,.12)
+var leather = Finish.surface("hide","333236",Vector3.ONE*3.47,.84,.59,.036)
+var grip = Finish.surface("hide","302d2d",Vector3.ONE*3.78,1.03,.49,.078)
 var wool = Finish.surface("weave","343639",Vector3.ONE*1.94,.97,.65,0.)
-var lacquer = Finish.surface("wood","92502b",Vector3(1.22,3.8,1.22),.55,.29,.86)
+var lacquer = Finish.surface("wood","69391f",Vector3(1.94,5.1,1.94),.62,.31,.71)
 var orange = paint("ff741d",0.45)
 
 func paint(hex,rough,metal=0.0):
@@ -135,7 +135,7 @@ func steering():
 		var end = Vector3(SEAT+side*0.19,1.034,-0.677)
 		rod(self,Vector3(SEAT,1.02,-0.7),end,0.009,rubber)
 		rod(self,end,end+Vector3(side*0.055,0.012,0),0.016,black)
-	var thread = paint("a08e7a",.78)
+	var thread = paint("86745f",.78)
 	for row in [-1,1]:
 		var seam = PackedVector3Array()
 		for n in 161:
@@ -150,7 +150,12 @@ func steering():
 		box(a,Vector3(.104*side,.003,.0262),Vector3(.001,.006,.0008),orange)
 		for j in [-1,1]:
 			box(a,Vector3(.142*side,.003+j*.0017,.0262),Vector3(.005,.0008,.0008),orange,Vector3(0,0,-j*side*39))
-	box(wheel,Vector3(0,-0.124,-0.01),Vector3(0.061,0.111,0.032),trim)
+	inside.pad(wheel,Vector3(0,-.118,-.009),Vector3(.078,.125,.032),grip)
+	inside.pad(wheel,Vector3(0,-.115,.008),Vector3(.052,.09,.009),rubber)
+	for side in [-1,1]:
+		rod(wheel,Vector3(.027*side,-.074,.01),Vector3(.022*side,-.153,.012),.0014,silver)
+	for i in 3:
+		box(wheel,Vector3(0,-.118-.005*i,.012),Vector3(.03,.001,.002),trim)
 	oval(wheel,Vector3.ZERO,Vector3(0.208,0.146,0.067),grip)
 	rim(wheel,Vector3(0,0,0.036),0.025,0.0016,silver)
 	rod(wheel,Vector3(0,0,0.029),Vector3(0,0,0.036),0.024,rubber)
@@ -182,6 +187,8 @@ func dashboard(driver):
 		box(self,Vector3(side*0.555,0.989,-0.739),Vector3(0.72,0.045,0.024),lacquer)
 		box(self,Vector3(side*0.555,0.963,-0.739),Vector3(0.72,0.004,0.025),silver)
 	# Recess the gauge pack under a rolled leather shroud.
+	var canopy = SurfaceTool.new()
+	canopy.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 36:
 		var a = PI*i/36
 		var b = PI*(i+1)/36
@@ -189,8 +196,16 @@ func dashboard(driver):
 		var q = Vector3(SEAT+.224*cos(b),1.133+.078*sin(b),-.754)
 		rod(self,p,q,.008,leather)
 		rod(self,p+Vector3(0,-.006,.002),q+Vector3(0,-.006,.002),.0014,trim)
+		for k in [0,1,2,2,1,3]:
+			var v = p if k%2==0 else q
+			var angle = a if k%2==0 else b
+			var n = Vector3(.35*cos(angle),sin(angle),0.).normalized()
+			canopy.set_normal(n)
+			canopy.add_vertex(v+n*.006 if k<2 else v+Vector3(.012*cos(angle),-.011,-.21))
+	var cover = canopy.commit()
+	place(self,cover,Vector3.ZERO,leather)
 	# Padded passenger-side fascia above a recessed wooden rail.
-	var stitch = paint("a49985",.72)
+	var stitch = paint("827461",.78)
 	var edge = PackedVector3Array()
 	inside.pad(self,Vector3(.457,1.048,-.799),Vector3(.657,.098,.126),leather)
 	for j in 79:
@@ -245,12 +260,46 @@ func dashboard(driver):
 		box(center,Vector3(.065*side,.059,.013),Vector3(.112,.0015,.007),silver)
 		for j in 14:
 			box(center,Vector3(.065*side-.054+j*.0083,.1,-.002),Vector3(.001,.054,.009),black)
-	for j in 8:
-		box(center,Vector3(-.105+j*.03,-.034,.035),Vector3(.028,.018,.009),black)
-		box(center,Vector3(-.105+j*.03,-.034,.041),Vector3(.006,.001,.001),orange)
+	# All switchgear follows the tilted stack, including the fascia behind it.
+	var stack = Node3D.new()
+	center.add_child(stack)
+	stack.position = Vector3(0,-.008,.033)
+	stack.rotation_degrees.x = -17
+	inside.pad(stack,Vector3(0,-.164,-.065),Vector3(.292,.345,.129),black)
+	box(stack,Vector3(0,-.073,.003),Vector3(.266,.132,.007),rubber)
+	for side in [-1,1]:
+		box(stack,Vector3(.135*side,-.148,.003),Vector3(.002,.273,.002),silver)
+	for i in 8:
+		var x = -.1085+i*.031
+		inside.pad(stack,Vector3(x,-.018,.01),Vector3(.029,.019,.01),black)
+		box(stack,Vector3(x,-.019,.015),Vector3(.006,.001,.001),orange)
+		if i<6:
+			box(stack,Vector3(x,-.014,.015),Vector3(.002,.001,.001),trim)
 	for i in 3:
-		rod(center,Vector3((i-1)*.083,-.098,.03),Vector3((i-1)*.083,-.098,.07),.026,rubber)
-		rim(center,Vector3((i-1)*.083,-.098,.069),.024,.001,orange)
+		var x = (i-1)*.085
+		rod(stack,Vector3(x,-.078,.005),Vector3(x,-.078,.027),.028,black)
+		rim(stack,Vector3(x,-.078,.027),.026,.0011,silver)
+		rim(stack,Vector3(x,-.078,.029),.022,.001,rubber)
+		for j in 13:
+			var a = -2.29+j*.382
+			var p = Vector3(x+.034*sin(a),-.078+.034*cos(a),.008)
+			box(stack,p,Vector3(.0015,.003 if j%3 else .005,.002),orange,Vector3(0,0,-rad_to_deg(a)))
+		var line = Vector3(sin(i-1.),cos(i-1.),0.)
+		var button = Vector3(x,-.078,.029)
+		rod(stack,button+line*.014,button+line*.024,.0012,orange)
+	for i in 5:
+		var x = -.096+.048*i
+		inside.pad(stack,Vector3(x,-.145,.009),Vector3(.045,.024,.016),rubber)
+		box(stack,Vector3(x,-.144,.017),Vector3(.01,.001,.002),orange if i!=2 else trim)
+		if i==2:
+			for j in [-1,1]:
+				box(stack,Vector3(.0025*j,-.141,.017),Vector3(.001,.008,.001),orange,Vector3(0,0,j*32))
+	inside.pad(stack,Vector3(0,-.194,.002),Vector3(.252,.053,.012),lacquer)
+	box(stack,Vector3(0,-.176,.009),Vector3(.088,.003,.006),silver)
+	inside.pad(stack,Vector3(0,-.257,.003),Vector3(.226,.045,.009),rubber)
+	for side in [-1,1]:
+		inside.pad(stack,Vector3(.056*side,-.256,.006),Vector3(.108,.039,.006),black)
+		box(stack,Vector3(.056*side,-.268,.01),Vector3(.035,.001,.001),trim)
 
 func build(driver):
 	orange.emission_enabled = true
@@ -287,7 +336,9 @@ func build(driver):
 		rod(self,a+Vector3(-side*.052,0,-.024),b+Vector3(-side*.052,0,-.024),0.021,black)
 		box(self,Vector3(side*.864,.716,-.35),Vector3(.157,.75,1.94),black)
 		box(self,Vector3(side*.843,1.021,-.35),Vector3(.167,.098,1.96),leather)
-		box(self,Vector3(side*.805,.913,-.35),Vector3(.064,.046,1.72),lacquer)
+		box(self,Vector3(side*.77,.913,-.35),Vector3(.037,.045,1.72),lacquer)
+		rod(self,Vector3(side*.749,.887,-1.11),Vector3(side*.749,.887,.41),.0018,silver)
+		rod(self,Vector3(side*.749,.938,-1.11),Vector3(side*.749,.938,.41),.0016,trim)
 		rod(self,Vector3(side*.855,1.035,-1.16),Vector3(side*.758,1.62,-.51),.019,rubber)
 	# Rear camera excludes the cabin's render layer to avoid recursive reflections.
 	var mirror = Node3D.new()
@@ -331,11 +382,11 @@ func build(driver):
 		place(self,ellipse,Vector3(side*.986,1.144,-.733),reflection,Vector3(0,-side*24,0))
 	var bounce = OmniLight3D.new()
 	add_child(bounce)
-	bounce.position = Vector3(-.32,1.56,-.63)
+	bounce.position = Vector3(-.32,1.49,-.63)
 	bounce.light_color = Color("bdcfe5")
 	bounce.light_cull_mask = 2
 	bounce.omni_range = 1.8
-	bounce.light_energy = .48
+	bounce.light_energy = .41
 	bounce.light_volumetric_fog_energy = 0.
 	# Warm spill from the radio face catches the underside of the wheel.
 	var spill = OmniLight3D.new()
@@ -343,7 +394,7 @@ func build(driver):
 	spill.position = Vector3(.016,1.02,-.512)
 	spill.light_color = Color("ff9e59")
 	spill.light_cull_mask = 2
-	spill.light_energy = .22
+	spill.light_energy = .125
 	spill.omni_range = .68
 	spill.light_volumetric_fog_energy = 0.
 	var warm = OmniLight3D.new()

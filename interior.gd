@@ -93,7 +93,12 @@ func build(cockpit):
 		for z in [-.201,.991]:
 			pad(self,Vector3(side*.746,.726,z),Vector3(.145,.116,.71),cloth)
 			h.rod(self,Vector3(side*.719,.745,z),Vector3(side*.744,.908,z-.16),.024,h.leather)
-			h.box(self,Vector3(side*.751,.91,z-.209),Vector3(.036,.025,.129),h.silver)
+			pad(self,Vector3(side*.746,.91,z-.209),Vector3(.045,.059,.175),h.rubber)
+			pad(self,Vector3(side*.722,.91,z-.209),Vector3(.017,.017,.127),h.silver)
+			pad(self,Vector3(side*.716,.899,z-.167),Vector3(.01,.004,.03),h.trim)
+			for i in 2:
+				pad(self,Vector3(side*.709,.776,z+.025+i*.046),Vector3(.036,.023,.04),h.black)
+				h.box(self,Vector3(side*.709,.788,z+.025+i*.046),Vector3(.012,.002,.001),h.orange)
 			pad(self,Vector3(side*.716,1.533,z),Vector3(.04,.036,.21),h.trim)
 		h.box(self,Vector3(side*.663,1.027,1.31),Vector3(.046,.93,.018),h.rubber,Vector3(14,0,0))
 		h.box(self,Vector3(side*.39,.315,-.524),Vector3(.51,.012,.85),h.rubber)
@@ -110,11 +115,14 @@ func build(cockpit):
 	h.box(self,Vector3(0,.424,-.197),Vector3(.278,.295,1.56),h.rubber)
 	pad(self,Vector3(0,.647,.123),Vector3(.217,.175,.458),h.leather)
 	h.box(self,Vector3(0,.606,-.477),Vector3(.259,.076,.555),h.lacquer,-Vector3(6,0,0))
-	h.box(self,Vector3(0,.751,-.72),Vector3(.291,.359,.23),h.black,Vector3(-18,0,0))
 	pad(self,Vector3(0,.661,-.392),Vector3(.156,.032,.226),h.silver)
 	pad(self,Vector3(0,.675,-.392),Vector3(.142,.036,.213),h.black)
 	h.rod(self,Vector3(0,.672,-.408),Vector3(0,.818,-.39),.015,h.silver)
-	pad(self,Vector3(0,.818,-.39),Vector3(.065,.073,.092),h.leather)
+	pad(self,Vector3(0,.818,-.39),Vector3(.07,.078,.099),h.grip)
+	pad(self,Vector3(0,.851,-.39),Vector3(.046,.015,.077),h.lacquer)
+	pad(self,Vector3(0,.698,-.409),Vector3(.122,.061,.163),h.leather)
+	for j in 4:
+		h.box(self,Vector3(-.064,.693,-.449+j*.031),Vector3(.008,.002,.004),h.orange if j==3 else h.trim)
 	for x in [-.456,-.283]:
 		h.box(self,Vector3(x,.492,-.888),Vector3(.09,.152,.04),h.rubber,Vector3(-24,0,0))
 		for j in 5: h.box(self,Vector3(x,.443+j*.026,-.843-j*.011),Vector3(.082,.007,.008),h.trim)
