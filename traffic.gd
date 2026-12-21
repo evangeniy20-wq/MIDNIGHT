@@ -5,7 +5,6 @@ const SPEED = [22.,31.,31.,22.]
 var models = preload("res://vehicles.gd").new()
 var rng = RandomNumberGenerator.new()
 var cars = []
-var clock = 0.
 var cadence = 0.
 var impacts = 0
 var overtakes = 0
@@ -32,6 +31,7 @@ func spawn(s,lane,kind=-1):
 	if kind<0:
 		kind = (rng.randi_range(0,3) if lane in [0,3] else rng.randi_range(0,1))
 	var a = models.create(kind,rng.randi_range(0,7))
+	if kind==2 and rng.randf()<.15: models.beacon(a)
 	add_child(a.node)
 	a.lane = lane
 	a.dest = lane
@@ -49,7 +49,6 @@ func spawn(s,lane,kind=-1):
 
 func reset(d):
 	clear()
-	clock = 0.
 	cadence = 0.
 	rng.seed = 3064
 	density = d.graphics.traffic
@@ -93,10 +92,11 @@ func leader(d,a):
 		if dist>0 and dist-a.half-b.half<gap:
 			gap = dist-a.half-b.half
 			v = b.v
-	if a.dir>0 and d.s>a.s and (absf(d.offset-a.x)<a.width+1. or absf(d.offset-LANES[a.dest])<a.width+1.):
-		if d.s-a.s-2.4-a.half<gap:
-			gap = d.s-a.s-2.4-a.half
-			v = d.speed
+	var ahead = (d.s-a.s)*a.dir
+	if ahead>0 and (absf(d.offset-a.x)<a.width+1. or absf(d.offset-LANES[a.dest])<a.width+1.):
+		if ahead-2.4-a.half<gap:
+			gap = ahead-2.4-a.half
+			v = d.speed*a.dir
 	return Vector2(gap,v)
 
 func safe(d,a,lane):
@@ -157,8 +157,10 @@ func sensor(d,a):
 		d.s -= signf(dz)*(overlap+.08)
 		if dz*relative>0:
 			if a.dir<0:
-				d.speed = -1.7
-				a.s = d.s-2.6-a.half
+				d.speed = -minf(4.,absf(relative)*.13)
+				a.v = 0.
+				a.aim = 0.
+				a.slow = true
 			else:
 				var dv = .52*relative
 				d.speed -= dv
@@ -179,6 +181,8 @@ func sync(d):
 		var t = d.road.freeway.frame(d.road,a.s)
 		a.node.transform = t.translated_local(Vector3(a.x,.019,0)).rotated_local(Vector3.UP,(PI if a.dir<0 else 0.)-a.turn)
 		var dist = absf(a.s-d.s)
+		if a.has("beacon"):
+			a.beacon.visible = fmod(d.weather.age,1.08)<.17 or (fmod(d.weather.age,1.08)>.29 and fmod(d.weather.age,1.08)<.44)
 		a.brake.visible = a.slow
 		a.stop.visible = dist<51.
 		a.stop.light_energy = 1.45 if a.slow else .31
@@ -188,7 +192,6 @@ func sync(d):
 
 func advance(d,dt):
 	if density==0: return
-	clock += dt
 	cooldown = maxf(0.,cooldown-dt)
 	cadence -= dt
 	if cadence<=0:
@@ -208,7 +211,7 @@ func advance(d,dt):
 			a.signal_age += dt
 			var x = a.x
 			a.x = lerpf(LANES[a.lane],LANES[a.dest],smoothstep(.72,3.98,a.signal_age))
-			a.turn = atan2(a.x-x,maxf(dt*a.v,.01))
+			a.turn = clampf(atan2(a.x-x,maxf(dt*a.v,.01)),-.25,.25)
 			if a.signal_age>=3.98:
 				a.lane = a.dest
 				a.wait = 5.

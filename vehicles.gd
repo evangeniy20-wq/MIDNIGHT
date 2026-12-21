@@ -6,7 +6,7 @@ var trim = finish("181a21",.43)
 var rubber = finish("0c0d10",.86)
 var alloy = finish("9ea6ad",.26,.65)
 var glass = finish("0e1a24",.12,.47)
-var head = finish("ddedff",.17,0.,10.)
+var head = finish("ddedff",.23,0.,5.)
 var tail = finish("ff1606",.28,0.,3.7)
 var amber = finish("ff7a0a",.33,0.,3.)
 var plate = finish("dcded7",.45,0.,.20)
@@ -15,9 +15,16 @@ var parts = {}
 var cube = BoxMesh.new()
 var disc = CylinderMesh.new()
 var effects = []
+var reflections = []
 
 func _init():
 	disc.radial_segments = 24
+	for i in 2:
+		var reflect = ShaderMaterial.new()
+		reflect.shader = preload("res://reflection.gdshader")
+		reflect.set_shader_parameter("grain",preload("res://textures/snow.webp"))
+		reflect.set_shader_parameter("rear",i==1)
+		reflections.append(reflect)
 	for i in 3:
 		var mat = ShaderMaterial.new()
 		mat.shader = preload("res://halo.gdshader")
@@ -77,10 +84,11 @@ func shell(profiles,m):
 func body(kind,hue):
 	var key = kind*10+hue
 	if templates.has(key): return templates[key]
-	var paint = finish(PAINT[hue],.235,.39)
+	var paint = finish(PAINT[hue],.31,.32)
+	paint.albedo_color = paint.albedo_color.darkened(.19)
 	paint.clearcoat_enabled = true
-	paint.clearcoat = .84
-	paint.clearcoat_roughness = .16
+	paint.clearcoat = .39
+	paint.clearcoat_roughness = .34
 	var heavy = kind>=2
 	var bus = kind==3
 	var l = [2.33,2.44,6.,5.4][kind]
@@ -125,7 +133,7 @@ func body(kind,hue):
 		box(0,.69,0,2.36,.71,2*l-.14,trim)
 		box(0,1.95,-l+1.23,2.42,2.88,2.4,paint)
 		box(0,2.43,-l+.016,2.28,1.21,.067,glass)
-		box(0,2.29,1.23,2.464,height-1.04,2*l-2.46,paint if bus else plate_body())
+		box(0,2.29,1.23,2.464,height-1.04,2*l-2.46,paint if bus else finish("909ba8",.45,.16))
 		box(0,.65,l-.02,2.46,.74,.08,paint)
 		for side in [-1,1]:
 			box(side*1.21,2.44,-l+1.,.05,1.18,1.65,glass)
@@ -136,7 +144,7 @@ func body(kind,hue):
 				if bus: box(side*1.24,2.41,i*1.34-2.12,.034,1.15,1.28,glass)
 			box(side*1.06,height-.32,l,.13,.09,.04,tail)
 			if not bus:
-				box(side*.47,2.38,l,.038,2.47,.062,steel_finish())
+				box(side*.47,2.38,l,.038,2.47,.062,alloy)
 				box(side*1.135,2.36,l,.05,2.57,.049,alloy)
 		if bus: box(0,2.48,l,2.23,1.23,.046,glass)
 		else: box(0,2.4,l,.027,2.64,.055,trim)
@@ -148,7 +156,14 @@ func body(kind,hue):
 		box(side*(w-.25),y,-l-.03,.425,.154,.09,trim)
 		box(side*(w-.25),y,-l-.085,.386,.088,.027,head)
 	box(0,.59,l+.054,.515,.117,.038,plate)
-	box(0,.596,l+.077,.39,.042,.016,trim)
+	for i in 7: box(-.18+i*.06,.596,l+.077,.03,.063,.016,trim)
+	if not heavy:
+		box(0,.48,l+.045,1.66,.018,.047,alloy)
+		box(0,.856,l+.045,.077,.068,.025,alloy)
+		for side in [-1,1]:
+			box(side*.668,.36,l+.068,.23,.033,.02,tail)
+			box(side*.545,.27,l+.041,.215,.084,.093,alloy)
+			box(side*.545,.27,l+.093,.191,.063,.016,rubber)
 	box(0,.41,l+.033,w*1.78,.084,.085,trim)
 	box(0,y-.045,-l-.049,w,.285,.054,trim)
 	for j in 4: box(0,y-.16+j*.07,-l-.08,w,.014,.026,alloy)
@@ -161,8 +176,6 @@ func body(kind,hue):
 	templates[key] = mesh
 	return mesh
 
-func plate_body(): return finish("909ba8",.45,.16)
-func steel_finish(): return alloy
 
 func glow(node,p,size,idx):
 	var quad = QuadMesh.new()
@@ -200,23 +213,52 @@ func create(kind,hue):
 		blink.visible = false
 		node.add_child(blink)
 		blinkers.append(blink)
+		var streak = MeshInstance3D.new()
+		var surface = PlaneMesh.new()
+		surface.size = Vector2(1.63,7.8)
+		surface.material = reflections[1]
+		streak.mesh = surface
+		streak.position = Vector3(side*x,.019,l+3.9)
+		streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(streak)
+		var incoming = streak.duplicate()
+		incoming.position.z *= -1.
+		incoming.rotation.y = PI
+		incoming.material_override = reflections[0]
+		node.add_child(incoming)
 	var spray = glow(node,Vector3(0,.29,l+.51),Vector2(x*4.8,1.1),2)
 	var beam = SpotLight3D.new()
 	beam.position = Vector3(0,.82,-l-.2)
 	beam.rotation_degrees.x = -6
 	beam.light_color = Color("d9e8ff")
-	beam.light_energy = 2.5
+	beam.light_energy = 1.65
+	beam.light_specular = .11
 	beam.light_cull_mask = 13
 	beam.spot_angle = 33.
 	beam.spot_range = 32
 	beam.spot_attenuation = .56
-	beam.light_volumetric_fog_energy = .73
+	beam.light_volumetric_fog_energy = .23
 	node.add_child(beam)
 	var stop = OmniLight3D.new()
 	stop.position = Vector3(0,.76,l+.27)
 	stop.light_color = Color("ff1c0c")
 	stop.omni_range = 5.
-	stop.light_volumetric_fog_energy = .1
+	stop.light_volumetric_fog_energy = 0.
+	stop.light_specular = .014
 	stop.light_cull_mask = 13
 	node.add_child(stop)
 	return {"node":node,"half":l,"width":x+.28,"brake":brake,"blink":blinkers,"spray":spray,"beam":beam,"stop":stop}
+
+func beacon(a):
+	var bar = MeshInstance3D.new()
+	bar.mesh = cube
+	bar.position = Vector3(0,3.8,5.75)
+	bar.scale = Vector3(1.43,.17,.24)
+	bar.material_override = amber
+	a.node.add_child(bar)
+	var light = OmniLight3D.new()
+	light.light_color = Color("ff9b17")
+	light.omni_range = 9.
+	light.light_energy = 2.6
+	bar.add_child(light)
+	a.beacon = bar

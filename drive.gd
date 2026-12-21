@@ -219,6 +219,7 @@ func select_route(enabled):
 	highway = enabled
 	graphics.highway = enabled
 	road.switch_route(enabled)
+	beams()
 	s = 0.
 	tunnel = 0.
 	sport = false
@@ -272,12 +273,17 @@ func notice(msg):
 
 func beams():
 	pool.light_energy = .68 if high else .41
+	pool.light_specular = .07 if highway else 1.
 	pool.rotation_degrees.x = -13 if high else -18
 	pool.spot_range = 68 if high else 38
 	for lamp in lamps:
+		lamp.light_specular = .13 if highway else 1.
 		lamp.spot_range = 104 if high else 56
 		lamp.light_energy = 6.7 if high else 4.22
 		lamp.light_volumetric_fog_energy = 2.1 if high else 1.93
+		if highway:
+			lamp.light_energy *= .49
+			lamp.light_volumetric_fog_energy *= .38
 		lamp.spot_angle = 24. if high else 32.
 		lamp.rotation.x = deg_to_rad(-2.8 if high else -5.0)
 
@@ -513,6 +519,9 @@ func motorway(dt,gas,brake,hand,turn):
 	if cruise:
 		var target = traffic.adaptive(self,graphics.limit/3.6,lane)
 		thrust = clampf((target-speed)*1.25,-7.2,3.3)
+		if target<.39 and absf(speed)<.29:
+			speed = 0.
+			thrust = 0.
 		if speed<=0. and thrust<0.: thrust = 0.
 		# Follow the arc while converging on the selected lane with damped lateral velocity.
 		var ref = road.bend(s+v*.16)

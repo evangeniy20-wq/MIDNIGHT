@@ -44,6 +44,7 @@ func render(d,count):
 		tick_level = .115
 		tick_phase = 0.
 		last_tick = c.tick
+	var drops = .079*d.cabin.screen.snowfall if d.cabin.screen.rain else 0.
 	var target = 0. if d.parked else (.62 if d.stereo.playing and not d.stereo.stream_paused else 1.)
 	var load_factor = .050+.026*motion+.021*clampf(d.accel/3.,0.,1.)
 	for i in count:
@@ -67,6 +68,7 @@ func render(d,count):
 		var center = engine+crush+mechanisms+relay
 		passing = fmod(passing+doppler,TAU)
 		var whoosh = (.081*sin(passing)+.51*grain+.18*l)
+		center += drops*(.21*r+l*pow(absf(l),26.))
 		center += impact*(l+2.*low)+echo[cursor]*d.tunnel*.43
 		impact *= .9988
 		echo[cursor] = center

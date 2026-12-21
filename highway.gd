@@ -6,10 +6,10 @@ var route = PackedVector3Array()
 var asphalt = ShaderMaterial.new()
 var city = ShaderMaterial.new()
 var steel = material("79828e",.38,.66)
-var concrete = material("72777c")
+var concrete = material("4a505b")
 var dark = material("252832")
-var white = material("e4f0ff",.3,.0,4.)
-var sodium = material("ffba69",.27,.0,5.)
+var white = material("e4f0ff",.3,.0,1.46)
+var sodium = material("ffba69",.27,.0,3.8)
 var red = material("ff391a",.3,.0,1.8)
 var blue = material("074377",.65,.0,.58)
 var cyan = material("39cccc",.25,.0,2.)
@@ -79,7 +79,8 @@ func lamp(node,t,p,color,energy,radius):
 	light.light_energy = energy
 	light.omni_range = radius
 	light.omni_attenuation = .91
-	light.light_size = .21
+	light.light_size = .41
+	light.light_specular = .36
 	light.light_volumetric_fog_energy = .31
 	light.light_cull_mask = 13
 	light.distance_fade_enabled = true
@@ -183,6 +184,13 @@ func build(road,node,index):
 			if inside:
 				box(t,side*9.78,4.,0,1.54,8.4,8.14,concrete)
 				box(t,side*8.98,1.74,0,.12,.3,8.1,blue)
+				box(t,side*8.99,3.7,0,.085,6.6,.062,dark)
+				box(t,side*8.94,4.87,0,.21,.115,8.1,steel)
+				box(t,side*8.94,4.69,0,.21,.09,8.1,steel)
+				box(t,side*8.93,2.03,0,.11,.08,8.1,white)
+				if j==4:
+					box(t,side*8.93,1.63,0,.18,2.89,1.61,dark)
+					box(t,side*8.83,3.36,0,.21,.41,1.61,cyan)
 				box(t,side*8.6,6.53,0,1.7,1.8,8.1,dark)
 				box(t,side*5,6.85,0,.23,.09,7.7,sodium)
 			elif j%4==0 and lit(start):
@@ -190,10 +198,10 @@ func build(road,node,index):
 				box(t,side*7.68,9.87,0,3.43,.12,.16,steel)
 				box(t,side*6.05,9.72,0,1.2,.23,.49,dark)
 				box(t,side*6.05,9.57,0,1.07,.08,.43,sodium)
-				lamp(node,t,Vector3(side*6,9.34,0),"ffcc90",3.9,24.)
+				lamp(node,t,Vector3(side*6,9.34,0),"ffcc90",3.1,24.)
 		if inside:
 			box(t,0,7.59,0,21.,1.29,8.13,dark)
-			if j%2==0: lamp(node,t,Vector3(0,6.44,0),"ffc689",3.6,18.)
+			if j%2==0: lamp(node,t,Vector3(0,6.44,0),"ffc689",2.4,18.)
 	if inside:
 		if zone in [17,73,23,75]:
 			var arch = frame(road,start+(3 if zone in [17,73] else 61))

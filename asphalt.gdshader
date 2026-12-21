@@ -23,7 +23,7 @@ void fragment() {
 	ALBEDO=mix(mix(tar,vec3(.68,.69,.66),paint),vec3(.45,.51,.6),salt);
 	ROUGHNESS=clamp(.24+.09*wear-.13*water+.17*g.x+.19*paint+.37*salt,.1,.79);
 	NORMAL_MAP=vec3(.5+(.21*g.xy+.083*n.xy)*(1.-.78*water),1.);
-	SPECULAR=.55;
-	CLEARCOAT=.34+.38*water;
-	CLEARCOAT_ROUGHNESS=.14+.095*wear;
+	SPECULAR=.41;
+	CLEARCOAT=.18+.31*water;
+	CLEARCOAT_ROUGHNESS=.24+.095*wear;
 }

@@ -15,6 +15,7 @@ var timer = 0.0
 const PERIODS = [1.87,1.32,.81]
 var rate = 1
 var period = 1.32
+var rain = false
 var wet = 0.
 var frost = .52
 var fogging = .04
@@ -204,10 +205,13 @@ func weather(dt,speed):
 	wet = maxf(0.,wet-dt*.24)
 	frost = clampf(frost+dt*(.009+.01*snowfall-.061*climate),.0,1.)
 	fogging = clampf(fogging+dt*(.014-.074*climate),0.,.9)
-	deposition += dt*snowfall*(1.9+absf(speed)*.95)
+	if rain:
+		frost = maxf(0.,frost-dt*.17)
+		if snowfall>0.: wet = maxf(wet,.38)
+	deposition += dt*snowfall*(18.+absf(speed)*2.6 if rain else 1.9+absf(speed)*.95)
 	while deposition>=1.:
 		deposition -= 1.
-		deposit(Vector3(rng.randf_range(-.79,.79),rng.randf_range(-.32,.365),0.),rng.randf_range(.003,.012))
+		deposit(Vector3(rng.randf_range(-.79,.79),rng.randf_range(-.32,.365),0.),rng.randf_range(.003,.012),rain)
 	if spray>0.:
 		spray -= dt
 		for i in ceili(250.*dt):

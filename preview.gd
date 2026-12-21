@@ -24,12 +24,16 @@ func capture():
 	await shot("HIGHWAY",4)
 	driver.speed = 27.
 	driver.cruise = true
-	driver.s = 1101.
+	driver.s = 1195.
 	driver.position_car()
 	driver.traffic.reset(driver)
 	driver.update_lights(1.)
 	driver.cabin.sync(driver,true)
 	await shot("TUNNEL",3)
+	driver.weather.choose(7,driver)
+	for i in 180:
+		driver.weather.advance(.016,driver)
+		driver.cabin.screen.advance(.016,0.,driver.speed)
 	driver.s = 118.
 	driver.position_car()
 	driver.traffic.reset(driver)

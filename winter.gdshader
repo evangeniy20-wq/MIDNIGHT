@@ -1,6 +1,7 @@
 shader_type sky;
 uniform sampler2D clouds : repeat_enable,filter_linear_mipmap;
 uniform vec3 luna = vec3(-0.15,0.31,0.94);
+uniform float dawn=0.;
 uniform bool aurora = false;
 uniform bool clear_sky = false;
 float hash(vec2 p) {
@@ -29,6 +30,8 @@ void sky(){
 	sky += vec3(.27,.34,.45)*s*(1.-mist)*smoothstep(.02,.23,y);
 	sky += vec3(.022,.035,.057)*mist;
 	sky += vec3(.58,.75,1.)*(.018/(.042+d*d*9.)+smoothstep(.0,.003,.020-d)*3.2)*(1.-mist*.77);
+	vec3 sunrise = mix(vec3(.57,.231,.105),vec3(.039,.108,.263),smoothstep(.01,.46,y));
+	sky=mix(sky,sunrise*(.74+.45*mist)+vec3(.43,.11,.027)*pow(max(0.,dir.x),9.),dawn);
 	float m=atan(dir.x,dir.z);
 	float peaks=.065+.03*sin(m*12.)+.014*sin(m*25.)+.048*texture(clouds,vec2(m*1.7,.45)).r;
 	sky=mix(vec3(.008,.015,.03),sky,smoothstep(peaks-.002,peaks+.001,dir.y));
