@@ -58,7 +58,7 @@ func _draw():
 	if not driver.parked: return
 	for i in 120:
 		draw_rect(Rect2(8*i,0,8,h),Color(0.01,0.03,0.07,0.92*(1-pow(i/120.0,1.8))))
-	text_at(Vector2(98,h*.19),"M I D N I G H T    /    0 2",18,AMBER)
+	text_at(Vector2(98,h*.19),"M I D N I G H T    /    0 3",18,AMBER)
 	text_at(Vector2(88,h*.32),"ПОЛНОЧЬ",90)
 	text_at(Vector2(98,h*.38),"Зимний перевал     /     32 км     /     BMW E39",19,Color("becada"))
 	var active = item_at(get_local_mouse_position())
@@ -68,4 +68,4 @@ func _draw():
 		text_at(p+Vector2(20,36),["Продолжить" if driver.s!=0 else "Начать поездку","Моя музыка","Выйти"][i],21,INK if i==0 else Color.WHITE)
 	text_at(Vector2(98,h-122),"WASD    Ехать      •      C    Автопилот      •      L    Фары      •      R    На дорогу",16)
 	text_at(Vector2(98,h-89),"O    Треки      •      M    Пауза      •      N    Дальше      •      − / +    Громкость",16)
-	text_at(Vector2(98,h-56),"Esc    Меню      •      F    Полный экран      •      ПКМ    Взгляд вперёд      •      Колесо и PgUp / PgDn    Посадка",16)
+	text_at(Vector2(98,h-56),"Esc    Меню      •      F    Полный экран      •      ПКМ    Взгляд вперёд      •      Колесо и PgUp / PgDn    Посадка      •      B    Назад      •      I    Дворники",16)

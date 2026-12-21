@@ -5,6 +5,8 @@ var wheel = Node3D.new()
 var instruments
 var radio
 var rear
+var inside = preload("res://interior.gd").new()
+var screen = preload("res://windshield.gd").new()
 var black = paint("11151b",0.76)
 var trim = paint("343942",0.6)
 var rubber = paint("13161b",0.91)
@@ -168,8 +170,12 @@ func build(driver):
 	leather.normal_scale = 0.28
 	leather.uv1_scale = Vector3(4,4,4)
 	dashboard(driver)
+	add_child(inside)
+	inside.build(self)
+	add_child(screen)
+	screen.build(self)
 	steering()
-	box(self,Vector3(0,1.674,0.121),Vector3(1.75,0.125,1.32),black)
+	box(self,Vector3(0,1.667,-.502),Vector3(1.75,0.122,.13),black)
 	box(self,Vector3(0,1.655,-0.524),Vector3(1.66,0.08,0.11),rubber)
 	box(self,Vector3(0,0.982,-1.818),Vector3(1.76,0.13,1.41),paint("172337",0.27,0.55),Vector3(-5,0,0))
 	# Door caps, weather seals, exterior mirrors and corner air outlets.
@@ -189,9 +195,6 @@ func build(driver):
 		box(self,Vector3(side*.843,1.021,-.35),Vector3(.167,.098,1.96),leather)
 		box(self,Vector3(side*.805,.913,-.35),Vector3(.064,.046,1.72),lacquer)
 		rod(self,Vector3(side*.855,1.035,-1.16),Vector3(side*.758,1.62,-.51),.019,rubber)
-		var base = Vector3(side*.39,1.121,-1.193)
-		rod(self,base-Vector3(.275,0,0),base+Vector3(.274,.021,-.016),.007,black)
-		rod(self,base+Vector3(.26,-.036,0),base,.005,rubber)
 	# Rear camera excludes the cabin's render layer to avoid recursive reflections.
 	var mirror = Node3D.new()
 	add_child(mirror)
@@ -225,8 +228,11 @@ func build(driver):
 	reflection.albedo_texture = rear.get_texture()
 	reflection.albedo_color = Color(.73,.78,.85)
 	reflection.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var ellipse = inset.commit()
 	for side in [-1,1]:
-		place(self,inset.commit(),Vector3(side*.986,1.144,-.733),reflection,Vector3(0,-side*24,0))
+		reflection = reflection.duplicate()
+		reflection.albedo_texture = inside.side_camera(side)
+		place(self,ellipse,Vector3(side*.986,1.144,-.733),reflection,Vector3(0,-side*24,0))
 	var bounce = OmniLight3D.new()
 	add_child(bounce)
 	bounce.position = Vector3(-.32,1.56,-.63)
@@ -243,11 +249,12 @@ func build(driver):
 	warm.light_energy = .09
 
 func sync(driver):
+	inside.sync(driver)
 	wheel.rotation.z = -driver.steer*1.52
 	instruments.queue_redraw()
 	if Engine.get_process_frames()%3==0:
 		radio.queue_redraw()
 		var cam = rear.get_camera_3d()
 		if cam:
-			cam.global_transform = global_transform*Transform3D(Basis(Vector3.UP,PI),Vector3(0,1.38,1.9))
+			cam.global_transform = global_transform*Transform3D(Basis(Vector3.UP,PI),Vector3(0,1.38,2.38))
 			rear.render_target_update_mode = SubViewport.UPDATE_ONCE

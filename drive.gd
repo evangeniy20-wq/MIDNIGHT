@@ -59,7 +59,9 @@ func _ready():
 	env.fog_sky_affect = 0.25
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
-	env.glow_intensity = 0.45
+	env.glow_intensity = 0.53
+	env.ssr_enabled = true
+	env.ssr_max_steps = 48
 	env.ssao_enabled = true
 	env.ssao_radius = 0.45
 	env.ssao_intensity = 1.4
@@ -72,7 +74,13 @@ func _ready():
 	add_child(moon)
 	moon.rotation_degrees = Vector3(-38,53,0)
 	moon.light_color = Color("8ba7d9")
-	moon.light_energy = 0.046
+	moon.light_energy = 0.076
+	moon.shadow_enabled = true
+	moon.directional_shadow_max_distance = 83
+	moon.directional_shadow_blend_splits = true
+	moon.shadow_blur = 1.65
+	moon.light_angular_distance = 0.38
+	moon.light_cull_mask = 5
 	for side in [-1,1]:
 		var light = SpotLight3D.new()
 		car.add_child(light)
@@ -83,6 +91,10 @@ func _ready():
 		light.spot_attenuation = 0.52
 		light.spot_angle_attenuation = 1.65
 		light.shadow_enabled = true
+		light.shadow_blur = 1.42
+		light.shadow_normal_bias = 0.38
+		light.shadow_bias = 0.035
+		light.light_size = 0.065
 		light.light_cull_mask = 5
 		lamps.append(light)
 	# A broad road-only bounce compensates for shallow headlamp incidence on powder.
@@ -91,17 +103,17 @@ func _ready():
 	pool.light_color = Color("fff0d6")
 	pool.light_cull_mask = 4
 	pool.spot_attenuation = 0.33
-	pool.spot_angle = 33
-	pool.spot_angle_attenuation = 1.65
+	pool.spot_angle = 39
+	pool.spot_angle_attenuation = 0.85
 	pool.light_volumetric_fog_energy = 0
 	beams()
 	car.add_child(flakes)
-	flakes.position = Vector3(0,6,-14)
+	flakes.position = Vector3(0,6,-27)
 	flakes.amount = 1400
 	flakes.lifetime = 5.5
 	flakes.preprocess = 5.5
 	flakes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	flakes.emission_box_extents = Vector3(16,3,21)
+	flakes.emission_box_extents = Vector3(16,3,16)
 	flakes.direction = Vector3(0.2,-1,0)
 	flakes.spread = 12
 	flakes.gravity = Vector3(0,-0.23,0)
@@ -111,6 +123,9 @@ func _ready():
 	var flake = QuadMesh.new()
 	flake.size = Vector2(0.018,0.025)
 	var material = StandardMaterial3D.new()
+	material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	material.distance_fade_min_distance = 1.9
+	material.distance_fade_max_distance = 3.2
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	material.albedo_color = Color("a6b6c4")
 	flake.material = material
@@ -178,7 +193,7 @@ func menu(value):
 func _input(e):
 	if picker.visible: return
 	if e is InputEventMouseMotion and not parked:
-		look = (look-e.relative*0.002).clamp(Vector2(-1.14,-0.54),Vector2(1.14,0.35))
+		look = (look-e.relative*0.002).clamp(Vector2(-3.14,-1.38),Vector2(1.86,0.75))
 	if e is InputEventMouseButton and e.pressed:
 		if not parked and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			distance_back = clampf(distance_back + (-0.02 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 0.02),-0.065,0.16)
@@ -209,6 +224,7 @@ func _input(e):
 		KEY_EQUAL, KEY_MINUS:
 			volume = clampf(volume+(0.05 if e.physical_keycode==KEY_EQUAL else -0.05),0,1)
 			stereo.volume_db = linear_to_db(volume)
+		KEY_I: cabin.screen.wipe()
 		KEY_L:
 			high = not high
 			beams()
@@ -260,7 +276,7 @@ func drive(dt,gas,brake,hand,turn):
 
 func position_car():
 	road.stream(s)
-	flakes.gravity = Vector3(0,-0.23,speed*0.24)
+	flakes.gravity = Vector3(0,-0.23,minf(speed*.09,1.1))
 	car.position = road.at(s)+road.right(s)*offset
 	car.look_at(car.position+road.forward(s).rotated(Vector3.UP,-yaw))
 	var lean = clampf(spin*speed,-6,6)
@@ -269,10 +285,18 @@ func position_car():
 	camera.position.z = distance_back+0.095*(1.0-cos(look.x))
 	camera.position.y = 1.36+seat_height+sin(s*1.72)*minf(0.003,absf(speed)*0.00025)
 
+	var shoulder = smoothstep(1.2,2.55,-look.x)
+	camera.position.x += .315*shoulder
+	camera.position.z -= .145*shoulder
+	if held(KEY_B):
+		camera.rotation = Vector3(-.24,PI,0)
+		camera.position = Vector3(0,1.395,-.08)
+
 func _physics_process(dt):
 	if parked: return
 	drive(dt,held(KEY_W) or held(KEY_UP),held(KEY_S) or held(KEY_DOWN),held(KEY_SPACE),int(held(KEY_D) or held(KEY_RIGHT))-int(held(KEY_A) or held(KEY_LEFT)))
 	position_car()
+	cabin.screen.advance(dt,offset,speed)
 
 func _process(_dt):
 	hud.queue_redraw()

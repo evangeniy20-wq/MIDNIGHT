@@ -4,6 +4,8 @@ const STEP = 64
 var path := PackedVector3Array()
 var chunks := {}
 var firs := []
+var limbs := []
+var reflector = StandardMaterial3D.new()
 var snow := StandardMaterial3D.new()
 var bark := StandardMaterial3D.new()
 var glow := StandardMaterial3D.new()
@@ -29,8 +31,13 @@ func _init():
 	glow.emission_enabled = true
 	glow.emission = Color("ff9c40")
 	glow.emission_energy_multiplier = 1.65
+	reflector.albedo_color = Color("ffc395")
+	reflector.emission_enabled = true
+	reflector.emission = Color("e7773e")
+	reflector.emission_energy_multiplier = .38
 	for i in 3:
 		firs.append(tree(172+i))
+		limbs.append(timber(183+i))
 	var noise = FastNoiseLite.new()
 	noise.frequency = 0.045
 	var img = Image.create(512,512,false,Image.FORMAT_RGB8)
@@ -39,7 +46,7 @@ func _init():
 		for x in 512:
 			var u = abs(x/512.0*8-4+0.03*sin(y*TAU/512))
 			var track = exp(-pow((u-0.88)*5,2))
-			var c = 0.79+noise.get_noise_2d(x,y)*0.12+noise.get_noise_2d(x*9,y*9)*0.085-track*(0.14+0.035*sin(y*0.9))
+			var c = 0.79+noise.get_noise_2d(x,y)*0.12+noise.get_noise_2d(x*9,y*9)*0.085-track*(0.14+0.068*sin(y*.7854+abs(x%16-8)*.49))
 			var rough = noise.get_noise_2d(x*4,y*4)*0.18 + noise.get_noise_2d(x*16,y*16)*0.13
 			var tread = 0.05*sin(y*1.4+abs(x%16-8)*0.45)*track
 			img.set_pixel(x,y,Color(c,c*1.03,c*1.065))
@@ -49,10 +56,10 @@ func _init():
 	ground.normal_enabled = true
 	ground.normal_texture = ImageTexture.create_from_image(bumps)
 	ground.normal_scale = 0.74
-	ground.roughness = 0.76
+	ground.roughness = 0.58
 	snow.normal_enabled = true
 	snow.normal_texture = ground.normal_texture
-	snow.normal_scale = 0.38
+	snow.normal_scale = 0.72
 	snow.roughness = 0.88
 	img.generate_mipmaps()
 	ground.albedo_texture = ImageTexture.create_from_image(img)
@@ -152,6 +159,133 @@ func chalet(parent,s):
 	lamp.omni_range = 9
 	lamp.light_energy = 3
 
+# Near trees get a tapered trunk, individual limbs and rounded loads of snow.
+func branch(st,start,end,radius,tint,bulge):
+	var direction = (end-start).normalized()
+	var across = direction.cross(Vector3.UP)
+	if across.length_squared()<.001: across = Vector3.RIGHT
+	across = across.normalized()
+	var up = across.cross(direction).normalized()
+	var points = []
+	var normals = []
+	for j in 5:
+		var t = j*.25
+		var thick = lerpf(1.0,.07,t) if not bulge else [.16,.9,1.0,.65,.045][j]
+		var mid = start.lerp(end,t)+up*radius*sin(t*PI)*.44
+		for i in 7:
+			var a = TAU*i/7.0
+			var n = across*cos(a)+up*sin(a)
+			points.append(mid+(across*cos(a)+up*sin(a)*(.7 if bulge else 1.0))*radius*thick)
+			normals.append((n+direction*(t-.5)*.8).normalized())
+	for j in 4:
+		for i in 7:
+			for k in [0,1,2,2,1,3]:
+				var id = (j+(k>>1))*7+(i+k%2)%7
+				st.set_normal(normals[id])
+				st.set_color(tint)
+				st.add_vertex(points[id])
+
+func timber(seed_value):
+	var rng = RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	branch(st,Vector3.DOWN*.75,Vector3.UP*13.9,.215,Color("3d302a"),false)
+	for j in 62:
+		var a = j*2.39996+rng.randf_range(-.27,.27)
+		var axis = Vector3(cos(a),0,sin(a))
+		var across = axis.cross(Vector3.UP)
+		var h = .95+j*.196
+		var reach = (1-h/15.75)*rng.randf_range(2.45,3.55)
+		var root = Vector3.UP*h
+		var tip = root+axis*reach-Vector3.UP*reach*rng.randf_range(.27,.53)
+		branch(st,root,tip,.05,Color("28241e"),false)
+		for side in [-1,1]:
+			var p = root.lerp(tip,rng.randf_range(.34,.61))
+			var q = tip+across*side*reach*.13+Vector3.DOWN*.13
+			var w = .045+.06*reach
+			branch(st,p,q,w,Color("192926"),true)
+			var tint = Color("acbdd0")*rng.randf_range(.53,.87)
+			tint.a = 1
+			branch(st,p+Vector3.UP*w*.83,q+Vector3.UP*w*.46,w*1.03,tint,true)
+	st.index()
+	var mat = StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = .88
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	st.set_material(mat)
+	return st.commit()
+
+func height(s,x):
+	var r = absf(x)
+	var k = sin(s*TAU/32)+.5*sin(s*TAU/9.14285714+x*.75)
+	var powder = .06*sin(x*2.3+s*.63)+.037*cos(x*3.1-s*1.57)+.019*sin(4*x-2.7*s)
+	var bank = smoothstep(3.35,4.96,r+.19*k)
+	var rise = .48+.13*k+.16*cos(s*.33+signf(x))+.18*sin(s*.87-x*.5)
+	var side = rise+powder+maxf(r-8,0)*(.23+.34*sin(s*TAU/800)*signf(x))
+	if x>0 and r<26:
+		side = lerpf(.16+powder*.2,side,smoothstep(8,15,absf(fposmod(s+400,800)-438)))
+	var rut = r-.9-.025*sin(s*TAU/8)*signf(x)
+	var track = -.064*exp(-pow(rut*5.2,2))+.026*exp(-pow((absf(rut)-.29)*9,2))
+	var drift = .045*exp(-x*x*3)+.017*sin(s*.62+x*2.4)+powder*.13
+	return lerpf(track+drift+smoothstep(2.4,4.0,r)*.11,side,bank)
+
+func terrain(node,start):
+	var widths = [-65.,-26.,-16.,-11.,-8.,-6.8,-6.,-5.5,-5.15,-4.85,-4.55,-4.25]
+	var edge = widths.size()
+	for n in 41: widths.append((n-20)*.2)
+	for n in edge: widths.append(-widths[edge-1-n])
+	var cols = widths.size()
+	var verts = PackedVector3Array()
+	var uvs = PackedVector2Array()
+	var normals = PackedVector3Array()
+	var tangents = PackedFloat32Array()
+	var indices = [PackedInt32Array(),PackedInt32Array()]
+	for row in 129:
+		var s = start+row*.5
+		var center = at(s)
+		var lateral = right(s)
+		for col in cols:
+			var x = widths[col]
+			verts.append(center+lateral*x+Vector3.UP*height(s,x))
+			uvs.append(Vector2(x/8.0+.5,row/16.0))
+			if row and col:
+				var p = row*cols+col
+				var layer = 0 if col>edge and col<=edge+40 else 1
+				indices[layer].append_array(PackedInt32Array([p-cols-1,p-1,p-cols,p-1,p,p-cols]))
+	for row in 129:
+		for col in cols:
+			var p = row*cols+col
+			var x_axis = (verts[p+int(col<cols-1)]-verts[p-int(col>0)]).normalized()
+			var along = verts[p+cols*int(row<128)]-verts[p-cols*int(row>0)]
+			var up = x_axis.cross(along).normalized()
+			normals.append(up if up.y>0 else -up)
+			tangents.append_array(PackedFloat32Array([x_axis.x,x_axis.y,x_axis.z,-1.0]))
+	var data = []
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX] = verts
+	data[Mesh.ARRAY_NORMAL] = normals
+	data[Mesh.ARRAY_TANGENT] = tangents
+	data[Mesh.ARRAY_TEX_UV] = uvs
+	var mesh = ArrayMesh.new()
+	for layer in 2:
+		data[Mesh.ARRAY_INDEX] = indices[layer]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+		mesh.surface_set_material(layer,ground if layer==0 else snow)
+	var surface = MeshInstance3D.new()
+	surface.mesh = mesh
+	surface.layers = 4
+	node.add_child(surface)
+	# Reflectors alternate across bends, aligned with the road normal.
+	if absf(bend(start+32))>.008:
+		for n in [8,40]:
+			var p = start+n
+			var side = -signf(bend(p))
+			var pos = at(p)+right(p)*side*4.25
+			block(node,pos+Vector3.UP*.43,Vector3(.095,1.19,.095),wood)
+			block(node,pos+Vector3.UP*.89,Vector3(.102,.12,.102),reflector)
+			block(node,pos+Vector3.UP*1.04,Vector3(.125,.055,.125),snow)
+
 func build(index:int):
 	var node = Node3D.new()
 	add_child(node)
@@ -159,47 +293,13 @@ func build(index:int):
 	var start = index*STEP
 	var rng = RandomNumberGenerator.new()
 	rng.seed = posmod(index,500)+331
-	var rows = []
-	var widths = [-65,-26,-12,-9,-7,-5.7,-4.9,-4.4,-4,-3.6,-2.8,-1.3,-1.08,-0.9,-0.7,-0.53,0,0.53,0.7,0.9,1.08,1.3,2.8,3.6,4,4.4,4.9,5.7,7,9,12,26,65]
-	for i in 33:
-		var s = start+i*2
-		var row = []
-		for x in widths:
-			var h = 0.0
-			if abs(x)>4:
-				h = 0.45+0.17*sin(s*0.42+x)+0.08*sin(x*2.3+s*0.63)+maxf(abs(x)-8,0)*(.23+.34*sin(s*TAU/800)*sign(x))
-				if x>0 and abs(fposmod(s+400,800)-438)<14 and x<26: h = 0.16
-			else:
-				h = -0.047*exp(-pow((abs(x)-0.9)*4,2))+0.011*sin(s*0.98+x*4)+max(0.0,abs(x)-3.4)*0.26
-			row.append(at(s)+right(s)*x+Vector3.UP*h)
-		rows.append(row)
-	for road in [true,false]:
-		var st = SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		st.set_material(ground if road else snow)
-		for i in 32:
-			for j in widths.size()-1:
-				if road != (j>=8 and j<24): continue
-				for corner in [0,2,1,2,3,1]:
-					var col = j+(corner%2)
-					var row = i+(corner>>1)
-					st.set_uv(Vector2(widths[col]/8.0+0.5,row/4.0))
-					var x_axis = (rows[row][mini(col+1,widths.size()-1)]-rows[row][maxi(col-1,0)]).normalized()
-					var along = (rows[mini(row+1,32)][col]-rows[maxi(row-1,0)][col]).normalized()
-					var up = x_axis.cross(along).normalized()
-					if up.y<0: up = -up
-					st.set_normal(up)
-					st.set_tangent(Plane(x_axis,-1))
-					st.add_vertex(rows[row][col])
-		var mesh = MeshInstance3D.new()
-		mesh.mesh = st.commit()
-		mesh.layers = 4
-		node.add_child(mesh)
+	terrain(node,start)
 	for type in 3:
 		var batch = MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.mesh = firs[type]
 		var transforms = []
+		var near = []
 		for i in 38:
 			var s = start+rng.randf()*64
 			var side = 1 if i%2 else -1
@@ -207,14 +307,27 @@ func build(index:int):
 			if side>0 and abs(fposmod(s+400,800)-438)<16: continue
 			if side>0 and fposmod(s,800)<37 and x<15: continue
 			if side<0 and sin(s*TAU/1600)<-0.52: continue
-			var h = maxf(abs(x)-8,0)*(.23+.34*sin(s*TAU/800)*side)
+			var h = height(s,x)
 			var basis = Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(0.63,1.48))
-			transforms.append(Transform3D(basis,at(s)+right(s)*x+Vector3.UP*(h-0.17)))
+			var tree_pose = Transform3D(basis,at(s)+right(s)*x+Vector3.UP*(h-.33))
+			transforms.append(tree_pose)
+			if absf(x)<10.3: near.append(tree_pose)
 		batch.instance_count = transforms.size()
 		for i in transforms.size(): batch.set_instance_transform(i,transforms[i])
 		var group = MultiMeshInstance3D.new()
 		group.multimesh = batch
 		node.add_child(group)
+		if near.size():
+			var detailed = MultiMesh.new()
+			detailed.transform_format = MultiMesh.TRANSFORM_3D
+			detailed.mesh = limbs[type]
+			detailed.instance_count = near.size()
+			for i in near.size(): detailed.set_instance_transform(i,near[i])
+			var branches = MultiMeshInstance3D.new()
+			branches.multimesh = detailed
+			branches.visibility_range_end = 69.0
+			branches.visibility_range_end_margin = 5.0
+			node.add_child(branches)
 	var offset = posmod(38-start,800)
 	if offset<64: chalet(node,start+offset)
 
