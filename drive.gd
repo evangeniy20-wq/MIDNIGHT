@@ -29,6 +29,10 @@ var phase := 0.0
 var status := ""
 var volume := 0.65
 var settings_open = false
+var graphics_open = false
+var graphics = preload("res://graphics.gd").new()
+var moon = DirectionalLight3D.new()
+var env = Environment.new()
 var heavy_snow = false
 var cabin_lamp = false
 var roof_light = OmniLight3D.new()
@@ -49,15 +53,16 @@ func _ready():
 	roof_light.light_energy = .83
 	roof_light.visible = false
 	var settings = ConfigFile.new()
-	if settings.load("user://midnight.cfg")==OK:
+	if settings.load(graphics.FILE)==OK:
+		graphics.restore(settings)
 		cabin.screen.set_mode(clampi(int(settings.get_value("car","wipers",1)),0,2))
 	camera.fov = 63
 	camera.far = 375
-	get_viewport().msaa_3d = Viewport.MSAA_4X
+
 	get_viewport().use_debanding = true
-	get_viewport().positional_shadow_atlas_size = 4096
+
 	var world = WorldEnvironment.new()
-	var env = Environment.new()
+
 	world.environment = env
 	add_child(world)
 	env.background_mode = Environment.BG_SKY
@@ -72,6 +77,7 @@ func _ready():
 	clouds.noise.frequency = .011
 	clouds.noise.fractal_octaves = 6
 	sky.set_shader_parameter("clouds",clouds)
+	road.mist.set_shader_parameter("turbulence",clouds)
 	env.sky.sky_material = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("6989b5")
@@ -92,14 +98,20 @@ func _ready():
 	env.ssil_radius = 1.7
 	env.ssil_intensity = 1.25
 	env.ssr_enabled = true
-	env.ssr_max_steps = 96
+
 	env.ssao_enabled = true
-	env.ssao_radius = 0.45
+	env.ssao_radius = 0.54
+	env.ssao_detail = 1.15
+	env.ssao_light_affect = .34
+	env.ssao_sharpness = .92
 	env.ssao_intensity = 1.4
 	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.0058
+	env.volumetric_fog_density = .0049
+	env.volumetric_fog_anisotropy = .16
+	env.volumetric_fog_detail_spread = 2.45
+	env.volumetric_fog_temporal_reprojection_amount = .76
 	env.volumetric_fog_length = 89
-	env.volumetric_fog_albedo = Color("8495a8")
+	env.volumetric_fog_albedo = Color("acbcd1")
 	env.volumetric_fog_ambient_inject = 0.12
 	var mirror_env = env.duplicate()
 	mirror_env.ssr_enabled = false
@@ -110,31 +122,38 @@ func _ready():
 	cabin.rear.get_camera_3d().environment = mirror_env
 	for entry in cabin.inside.side_views:
 		entry[1].environment = mirror_env
-	var moon = DirectionalLight3D.new()
+
 	add_child(moon)
 	moon.rotation_degrees = Vector3(-38,53,0)
 	moon.light_color = Color("8ba7d9")
-	moon.light_energy = 0.076
+	moon.light_energy = .105
 	moon.shadow_enabled = true
-	moon.directional_shadow_max_distance = 118
+
 	moon.directional_shadow_blend_splits = true
-	moon.shadow_blur = 1.65
-	moon.light_angular_distance = 0.38
+	moon.shadow_blur = 1.12
+	moon.shadow_normal_bias = .57
+	moon.shadow_bias = .029
+	moon.directional_shadow_split_1 = .065
+	moon.directional_shadow_split_2 = .19
+	moon.directional_shadow_split_3 = .45
+	sky.set_shader_parameter("luna",moon.basis.z)
+
 	moon.light_cull_mask = 13
 	for side in [-1,1]:
 		var light = SpotLight3D.new()
 		car.add_child(light)
 		light.position = Vector3(side*0.68,0.82,-1.45)
-		light.rotation_degrees = Vector3(-5,-side*7,0)
+		light.rotation_degrees = Vector3(-5,-side*5.5,0)
 		light.light_color = Color("ffe6c8")
-		light.spot_angle = 37
+		light.spot_angle = 32
 		light.spot_attenuation = 0.52
 		light.spot_angle_attenuation = .98
 		light.shadow_enabled = true
-		light.shadow_blur = 1.42
-		light.shadow_normal_bias = 0.38
-		light.shadow_bias = 0.035
-		light.light_size = 0.065
+		light.shadow_blur = 1.12
+		light.shadow_caster_mask = 13
+		light.shadow_normal_bias = .24
+		light.shadow_bias = .019
+
 		light.light_cull_mask = 13
 		lamps.append(light)
 	# A broad road-only bounce compensates for shallow headlamp incidence on powder.
@@ -201,15 +220,18 @@ func _ready():
 	hud.driver = self
 	layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	graphics.apply(self)
 	position_car()
 
 func beams():
-	pool.light_energy = 1.65 if high else 1.12
+	pool.light_energy = .92 if high else .56
 	pool.rotation_degrees.x = -13 if high else -18
 	pool.spot_range = 68 if high else 38
 	for lamp in lamps:
 		lamp.spot_range = 104 if high else 56
-		lamp.light_energy = 8.6 if high else 5.3
+		lamp.light_energy = 8.4 if high else 4.65
+		lamp.light_volumetric_fog_energy = 3.2 if high else 2.45
+		lamp.spot_angle = 24. if high else 32.
 		lamp.rotation.x = deg_to_rad(-2.8 if high else -5.0)
 
 func load_list(files:PackedStringArray):
@@ -237,6 +259,7 @@ func next_song():
 	status = "Формат не поддерживается"
 
 func menu(value):
+	graphics_open = false
 	settings_open = false
 	parked = value
 	if not parked and not motor.playing: motor.play()
@@ -244,17 +267,22 @@ func menu(value):
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if value else Input.MOUSE_MODE_CAPTURED
 
 func save_wipers():
-	var config = ConfigFile.new()
-	config.set_value("car","wipers",cabin.screen.mode)
-	config.save("user://midnight.cfg")
+	graphics.save(cabin.screen.mode)
 
 func menu_action(hit):
+	if hit>=20 and hit<20+graphics.TITLES.size()*2:
+		graphics.step((hit-20)>>1,-1 if hit%2==0 else 1,self)
+		return
 	match hit:
+		15: graphics_open = true
+		16,17,18: graphics.preset(hit-16,self)
 		0: menu(false)
 		1: picker.popup_centered_ratio(.72)
 		2: settings_open = true
 		3: get_tree().quit()
-		4: settings_open = false
+		4:
+			settings_open = false
+			graphics_open = false
 		5:
 			cabin.screen.set_mode((cabin.screen.mode+1)%3)
 			save_wipers()
@@ -294,7 +322,7 @@ func _input(e):
 	if not (e is InputEventKey and e.pressed and not e.echo): return
 	match e.physical_keycode:
 		KEY_ESCAPE:
-			if settings_open: settings_open = false
+			if settings_open or graphics_open: menu_action(4)
 			else: menu(not parked)
 		KEY_ENTER: menu(false)
 		KEY_PAGEUP: seat_height = minf(0.06,seat_height+0.012)

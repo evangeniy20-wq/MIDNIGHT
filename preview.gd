@@ -20,14 +20,25 @@ func capture():
 	driver.parked = false
 	driver.set_physics_process(false)
 	driver.position_car()
-	await shot("COCKPIT",5)
+	await shot("ULTRA",5)
+	driver.menu(true)
+	driver.menu_action(15)
+	await shot("GRAPHICS",2)
+	driver.menu_action(4)
+	driver.parked = false
+	driver.high = true
+	driver.beams()
 	driver.speed = 14
 	driver.s = 86
 	driver.position_car()
-	driver.cabin.screen.set_mode(2)
-	for i in 102: driver.cabin.screen.advance(1.0/60,0,14)
-	await shot("WIPER",2)
-	driver.menu(true)
-	driver.settings_open = true
-	await shot("MENU",2)
+	await shot("FOREST",3)
+	driver.high = false
+	driver.beams()
+	driver.speed = 0
+	driver.s = 0
+	driver.position_car()
+	var g = driver.graphics
+	g.values = g.PRESETS[0] + [2,0]
+	g.apply(driver)
+	await shot("MEDIUM",3)
 	quit()

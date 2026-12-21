@@ -13,8 +13,11 @@ var wood := StandardMaterial3D.new()
 var ground = ShaderMaterial.new()
 var snowbank = ShaderMaterial.new()
 var last := -999
+var mist = ShaderMaterial.new()
+var detail = 2
 
 func _init():
+	mist.shader = preload("res://drift.gdshader")
 	# Arc-length resampling keeps velocity independent of bend density.
 	var curve := Curve3D.new()
 	curve.bake_interval = 1.0
@@ -370,6 +373,28 @@ func terrain(node,start):
 			block(node,pos+Vector3.UP*.89,Vector3(.102,.12,.102),reflector)
 			block(node,pos+Vector3.UP*1.04,Vector3(.125,.055,.125),snow)
 
+func set_detail(value):
+	detail = value
+	for node in chunks.values():
+		for obj in node.get_children():
+			if obj is MultiMeshInstance3D and obj.layers==8: update_boughs(obj)
+
+func update_boughs(obj):
+	obj.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if detail==2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	obj.visibility_range_end = [25.,39.,62.][detail]
+	obj.visibility_range_end_margin = 5.
+
+func drift(node,start):
+	# Span the road in staggered patches without changing the foliage RNG.
+	for i in 3:
+		var s = start+10.+i*21.
+		var v = FogVolume.new()
+		v.size = Vector3(29.,2.8+1.1*cos(s*.24),36.)
+		v.material = mist
+		node.add_child(v)
+		v.position = at(s)+right(s)*sin(s*.13)*5.5+Vector3.UP*.56
+		v.look_at(v.position+forward(s))
+
 func build(index:int):
 	var node = Node3D.new()
 	add_child(node)
@@ -378,6 +403,7 @@ func build(index:int):
 	var rng = RandomNumberGenerator.new()
 	rng.seed = posmod(index,500)+331
 	terrain(node,start)
+	drift(node,start)
 	for type in 6:
 		var batch = MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
@@ -419,11 +445,8 @@ func build(index:int):
 			for i in cluster.size(): detailed.set_instance_transform(i,cluster[i])
 			var branches = MultiMeshInstance3D.new()
 			branches.multimesh = detailed
-			# Main camera sees the boughs. The silhouette casts the tree shadow.
 			branches.layers = 8
-			branches.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			branches.visibility_range_end = 39.0
-			branches.visibility_range_end_margin = 5.0
+			update_boughs(branches)
 			node.add_child(branches)
 	var offset = posmod(38-start,800)
 	if offset<64: chalet(node,start+offset)

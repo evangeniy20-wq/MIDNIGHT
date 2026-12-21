@@ -1,0 +1,103 @@
+extends RefCounted
+
+# Per-player settings. Resolution refers to the 3D buffer, never the menu.
+const FILE = "user://midnight.cfg"
+const PRESET_NAMES = ["Среднее","Высокое","Ультра"]
+const KEYS = ["scale","msaa","shadows","fog","bounce","ssr","mirrors","snow","glow","brightness","fps"]
+const TITLES = ["Разрешение 3D","Сглаживание","Мягкие тени","Объёмный свет","Непрямой свет","Отражения","Зеркала","Детали снега","Свечение","Яркость","Счётчик FPS"]
+const LEVELS = ["Выкл.","Высокие","Ультра"]
+const SWITCH = ["Выкл.","Вкл."]
+const OPTIONS = [
+	["75 %","85 %","100 %","125 %","150 %"],
+	["Выкл.","MSAA 2×","MSAA 4×","MSAA 8×"],
+	["Средние","Высокие","Ультра"],
+	["Выкл.","Высокий","Ультра"],
+	["Выкл.","Высокий","Ультра"],
+	LEVELS, ["Средние","Высокие","Ультра"], ["Средние","Высокие","Ультра"],
+	SWITCH, ["80 %","90 %","100 %","110 %","120 %"], SWITCH
+]
+# Leave exposure and the frame counter alone when switching quality.
+const PRESETS = [
+	[1,1,0,0,0,0,0,0,1],
+	[2,2,1,1,1,1,1,1,1],
+	[2,3,2,2,2,2,2,2,1]
+]
+var values = PRESETS[2] + [2,0]
+var saved = true
+
+func restore(config):
+	for i in KEYS.size():
+		var v = config.get_value("graphics",KEYS[i],values[i])
+		if v is int and v>=0 and v<OPTIONS[i].size(): values[i] = v
+
+func save(wipers):
+	var config = ConfigFile.new()
+	config.set_value("car","wipers",wipers)
+	for i in KEYS.size(): config.set_value("graphics",KEYS[i],values[i])
+	saved = config.save(FILE)==OK
+
+func selected():
+	return PRESETS.find(values.slice(0,PRESETS[0].size()))
+
+func preset(index,driver):
+	for i in PRESETS[index].size(): values[i] = PRESETS[index][i]
+	apply(driver)
+	save(driver.cabin.screen.mode)
+
+func step(index,delta,driver):
+	values[index] = posmod(values[index]+delta,OPTIONS[index].size())
+	apply(driver,index)
+	save(driver.cabin.screen.mode)
+
+func apply(driver,changed=-1):
+	var vp = driver.get_viewport()
+	var env = driver.env
+	if changed in [-1,0]:
+		vp.scaling_3d_scale = [.75,.85,1.,1.25,1.5][values[0]]
+	if changed in [-1,1]:
+		vp.msaa_3d = values[1]
+	if changed in [-1,2]:
+		var quality = values[2]
+		var pixels = [2048,4096,8192][quality]
+		var filter = [RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,RenderingServer.SHADOW_QUALITY_SOFT_HIGH,RenderingServer.SHADOW_QUALITY_SOFT_ULTRA][quality]
+		RenderingServer.directional_shadow_atlas_set_size(pixels,quality!=2)
+		RenderingServer.directional_soft_shadow_filter_set_quality(filter)
+		RenderingServer.positional_soft_shadow_filter_set_quality(filter)
+		vp.positional_shadow_atlas_16_bits = quality!=2
+		vp.positional_shadow_atlas_size = pixels
+		# Reserve a whole quadrant for each headlamp. Other lights share the remaining two.
+		vp.positional_shadow_atlas_quad_0 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1
+		vp.positional_shadow_atlas_quad_1 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1
+		vp.positional_shadow_atlas_quad_2 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4
+		driver.moon.directional_shadow_max_distance = [64.,108.,155.][quality]
+		driver.moon.light_angular_distance = [0.,.26,.46][quality]
+		driver.moon.shadow_contact_shadows_allow = quality==2
+		for lamp in driver.lamps:
+			lamp.light_size = [0.,.048,.078][quality]
+			lamp.shadow_contact_shadows_allow = quality==2
+		driver.road.set_detail(quality)
+		env.ssao_enabled = true
+		RenderingServer.environment_set_ssao_quality(quality+2,quality!=2,.85,3,40.,115.)
+	if changed in [-1,3]:
+		var quality = values[3]
+		env.volumetric_fog_enabled = quality>0
+		env.fog_density = [.011,.0078,.0078][quality]
+		RenderingServer.environment_set_volumetric_fog_volume_size([96,144,224][quality],[64,96,160][quality])
+	if changed in [-1,4]:
+		var quality = values[4]
+		env.ssil_enabled = quality>0
+		RenderingServer.environment_set_ssil_quality(quality+2,quality!=2,.85,4,36.,95.)
+	if changed in [-1,5]:
+		env.ssr_enabled = values[5]>0
+		env.ssr_max_steps = [32,96,192][values[5]]
+		RenderingServer.environment_set_ssr_roughness_quality([0,2,3][values[5]])
+	if changed in [-1,6]:
+		var quality = values[6]
+		driver.cabin.rear.size = [Vector2i(520,140),Vector2i(832,224),Vector2i(1248,336)][quality]
+		for data in driver.cabin.inside.side_views:
+			data[0].size = [Vector2i(280,152),Vector2i(448,244),Vector2i(672,366)][quality]
+	if changed in [-1,7]:
+		for mat in [driver.road.ground,driver.road.snowbank]:
+			mat.set_shader_parameter("detail",values[7])
+	if changed in [-1,8]: env.glow_enabled = bool(values[8])
+	if changed in [-1,9]: env.tonemap_exposure = [.80,.90,1.,1.1,1.2][values[9]]
