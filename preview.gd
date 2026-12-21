@@ -20,19 +20,24 @@ func capture():
 	driver.parked = false
 	driver.set_physics_process(false)
 	driver.position_car()
-	await shot("DRIVE",4)
+	await shot("NIGHT",4)
+	driver.controls.focus(true)
+	await shot("PANEL",2)
+	driver.controls.focus(false)
 	driver.speed = 14.
 	driver.s = 86.
-	driver.high = true
-	driver.beams()
 	driver.position_car()
-	driver.flakes.advance(.16,-driver.car.global_basis.z*driver.speed)
-	await shot("FIRS",3)
-	driver.roof_light.visible = true
-	driver.look = Vector2(-.43,-.35)
-	driver.position_car()
-	await shot("DASH",2)
-	driver.look = Vector2(-1.75,-.29)
-	driver.position_car()
-	await shot("SEAT",2)
+	driver.weather.choose(1,driver)
+	driver.cabin.screen.set_mode(0)
+	for i in 300:
+		driver.weather.advance(1./60.,driver)
+		driver.controls.advance(1./60.)
+		driver.flakes.advance(1./60.,-driver.car.global_basis.z*driver.speed)
+		driver.cabin.screen.advance(1./60.,0.,driver.speed)
+	driver.controls.activate("wash")
+	for i in 44: driver.cabin.screen.advance(1./60.,0.,driver.speed)
+	await shot("SPRAY",3)
+	driver.menu(true)
+	driver.menu_action(2)
+	await shot("SETTINGS",2)
 	quit()

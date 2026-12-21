@@ -25,7 +25,13 @@ var seat_height := 0.0
 var distance_back := 0.0
 var rpm := 790.0
 var flakes = preload("res://snowfall.gd").new()
-var phase := 0.0
+var controls = preload("res://controls.gd").new()
+var audio = preload("res://ambience.gd").new()
+var weather = preload("res://weather.gd").new()
+var accel = 0.
+var head_pitch = 0.
+var heave = 0.
+var heave_v = 0.
 var status := ""
 var volume := 0.65
 var settings_open = false
@@ -50,12 +56,15 @@ func _ready():
 	roof_light.light_volumetric_fog_energy = 0
 	roof_light.light_color = Color("ffc897")
 	roof_light.omni_range = 2.45
-	roof_light.light_energy = .83
+	roof_light.light_energy = .24
 	roof_light.visible = false
 	var settings = ConfigFile.new()
 	if settings.load(graphics.FILE)==OK:
 		graphics.restore(settings)
 		cabin.screen.set_mode(clampi(int(settings.get_value("car","wipers",1)),0,2))
+	cabin.screen.set_rate(graphics.rate)
+	controls.dimmer = graphics.dimmer
+	controls.setup(self)
 	camera.fov = 63
 	camera.far = 375
 
@@ -225,6 +234,7 @@ func next_song():
 	status = "Формат не поддерживается"
 
 func menu(value):
+	if controls.active: controls.focus(false)
 	graphics_open = false
 	settings_open = false
 	parked = value
@@ -233,6 +243,8 @@ func menu(value):
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if value else Input.MOUSE_MODE_CAPTURED
 
 func save_wipers():
+	graphics.rate = cabin.screen.rate
+	graphics.dimmer = controls.dimmer
 	graphics.save(cabin.screen.mode)
 
 func menu_action(hit):
@@ -241,6 +253,12 @@ func menu_action(hit):
 		return
 	match hit:
 		15: graphics_open = true
+		42: controls.activate("dimmer",1 if controls.dimmer<4 else -3)
+		43: controls.activate("rate")
+		44: controls.activate("defrost")
+		45:
+			menu(false)
+			controls.focus(true)
 		16,17,18: graphics.preset(hit-16,self)
 		0: menu(false)
 		1: picker.popup_centered_ratio(.72)
@@ -261,8 +279,7 @@ func menu_action(hit):
 			cabin_lamp = not cabin_lamp
 			roof_light.visible = cabin_lamp
 		9:
-			heavy_snow = not heavy_snow
-			flakes.set_heavy(heavy_snow)
+			weather.choose(weather.index+1,self)
 		10:
 			if tracks.is_empty(): picker.popup_centered_ratio(.72)
 			else: stereo.stream_paused = not stereo.stream_paused
@@ -276,6 +293,16 @@ func menu_action(hit):
 
 func _input(e):
 	if picker.visible: return
+	if controls.active:
+		if e is InputEventMouseMotion: return
+		if e is InputEventMouseButton and e.pressed:
+			var id = controls.hit(e.position)
+			if id>=0:
+				var key = controls.spots[id][2]
+				if e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] or (key in ["temperature","fan","vents","dimmer","volume","rate"] and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]):
+					controls.activate(key,-1 if e.button_index in [MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_WHEEL_DOWN] else 1)
+			elif e.button_index==MOUSE_BUTTON_RIGHT: controls.focus(false)
+			return
 	if e is InputEventMouseMotion and not parked:
 		look = (look-e.relative*0.002).clamp(Vector2(-3.14,-1.38),Vector2(1.86,0.75))
 	if e is InputEventMouseButton and e.pressed:
@@ -288,9 +315,25 @@ func _input(e):
 	if not (e is InputEventKey and e.pressed and not e.echo): return
 	match e.physical_keycode:
 		KEY_ESCAPE:
-			if settings_open or graphics_open: menu_action(4)
+			if controls.active: controls.focus(false)
+			elif settings_open or graphics_open: menu_action(4)
 			else: menu(not parked)
 		KEY_ENTER: menu(false)
+		KEY_TAB:
+			if not parked: controls.focus(not controls.active)
+		KEY_Q,KEY_E,KEY_X:
+			if not parked: controls.indicate({KEY_Q:-1,KEY_E:1,KEY_X:2}[e.physical_keycode])
+		KEY_H: controls.activate("defrost")
+		KEY_J: controls.activate("rate")
+		KEY_G: controls.activate("wash")
+		KEY_U: controls.activate("left")
+		KEY_K: controls.activate("lamp")
+		KEY_P:
+			weather.choose(weather.index+1,self)
+			controls.info = weather.NAMES[weather.index]
+			controls.timeout = 2.
+		KEY_BRACKETLEFT,KEY_BRACKETRIGHT:
+			controls.activate("dimmer",1 if e.physical_keycode==KEY_BRACKETRIGHT else -1)
 		KEY_PAGEUP: seat_height = minf(0.06,seat_height+0.012)
 		KEY_PAGEDOWN: seat_height = maxf(-0.06,seat_height-0.012)
 		KEY_HOME:
@@ -324,6 +367,10 @@ func _input(e):
 			spin = 0
 			steer = 0
 			cruise = false
+			accel = 0.
+			head_pitch = 0.
+			heave = 0.
+			heave_v = 0.
 			position_car()
 
 func held(key): return Input.is_physical_key_pressed(key)
@@ -365,21 +412,31 @@ func position_car():
 	car.position = road.at(s)+road.right(s)*offset
 	car.look_at(car.position+road.forward(s).rotated(Vector3.UP,-yaw))
 	var lean = clampf(spin*speed,-6,6)
-	camera.rotation = Vector3(look.y-0.055,look.x-spin*0.075,lean*0.003)
+	camera.rotation = Vector3(look.y-0.055+head_pitch,look.x-spin*0.075,lean*0.003)
 	camera.position.x = -0.36-lean*0.004-0.095*sin(look.x)
 	camera.position.z = distance_back+0.095*(1.0-cos(look.x))
-	camera.position.y = 1.36+seat_height+sin(s*1.72)*minf(0.003,absf(speed)*0.00025)
+	camera.position.y = 1.36+seat_height+heave
 
 	var shoulder = smoothstep(1.2,2.55,-look.x)
 	camera.position.x += .315*shoulder
 	camera.position.z -= .145*shoulder
-	if held(KEY_B):
+	if controls.active:
+		camera.rotation = Vector3(-.45,-.34,0.)
+	elif held(KEY_B):
 		camera.rotation = Vector3(-.24,PI,0)
 		camera.position = Vector3(0,1.395,-.08)
 
 func _physics_process(dt):
 	if parked: return
+	var old_speed = speed
 	drive(dt,held(KEY_W) or held(KEY_UP),held(KEY_S) or held(KEY_DOWN),held(KEY_SPACE),int(held(KEY_D) or held(KEY_RIGHT))-int(held(KEY_A) or held(KEY_LEFT)))
+	accel = lerpf(accel,clampf((speed-old_speed)/dt,-7.,5.),1.-exp(-dt*6.))
+	head_pitch = lerpf(head_pitch,accel*.0028,1.-exp(-dt*6.))
+	var bump = (sin(s*1.72)*.003+sin(s*.84)*.004+sin(s*4.9)*.001)*minf(1.,absf(speed)*.17)
+	heave_v += ((bump-heave)*325.-heave_v*21.)*dt
+	heave += heave_v*dt
+	weather.advance(dt,self)
+	controls.advance(dt)
 	position_car()
 	flakes.advance(dt,-car.global_basis.z*speed)
 	cabin.screen.advance(dt,offset,speed)
@@ -390,10 +447,8 @@ func _process(_dt):
 	if not motor.playing: return
 	var playback = motor.get_stream_playback()
 	if playback is AudioStreamGeneratorPlayback:
-		for i in playback.get_frames_available():
-			phase = fmod(phase+TAU*rpm/20/22050,TAU)
-			var sample = 0.052*sin(phase)+0.018*sin(phase*2)+randf_range(-1,1)*absf(speed)*0.0011
-			playback.push_frame(Vector2.ONE*(0.0 if parked else sample))
+		var count = playback.get_frames_available()
+		if count>0: playback.push_buffer(audio.render(self,count))
 
 func _exit_tree():
 	motor.stop()

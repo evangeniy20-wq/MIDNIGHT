@@ -1,6 +1,8 @@
 shader_type sky;
 uniform sampler2D clouds : repeat_enable,filter_linear_mipmap;
 uniform vec3 luna = vec3(-0.15,0.31,0.94);
+uniform bool aurora = false;
+uniform bool clear_sky = false;
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx)*.1031);
 	q += dot(q,q.yzx+33.33);
@@ -12,7 +14,14 @@ void sky(){
 	vec3 sky=mix(vec3(.021,.036,.067),vec3(.0014,.0034,.011),smoothstep(.0,.68,y));
 	vec2 uv=dir.xz/(y+.15)*.29;
 	float w=texture(clouds,uv).r*.74+texture(clouds,uv*2.53).r*.26;
-	float mist=smoothstep(.32,.68,w);
+	float mist=smoothstep(.32,.68,w)*(clear_sky ? .14 : 1.);
+	if (aurora) {
+		float longitude = atan(dir.x,dir.z);
+		float ribbon = y-.25-.063*sin(5.*longitude+.75*sin(9.*longitude));
+		float folds = texture(clouds,vec2(longitude*.78,.19+y*.06)).r;
+		float glow = exp(-abs(ribbon+.039*folds)*mix(13.,35.,step(ribbon,0.)));
+		sky += mix(vec3(.021,.33,.23),vec3(.17,.05,.22),smoothstep(.0,.13,ribbon))*glow*(.21+1.28*folds*folds);
+	}
 	vec3 moon=normalize(luna);
 	float d=length(dir-moon);
 	vec2 star=vec2(atan(dir.x,dir.z),asin(clamp(dir.y,-1.,1.)))*128.;

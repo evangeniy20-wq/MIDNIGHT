@@ -7,6 +7,8 @@ var rear_lamp = OmniLight3D.new()
 var cloth
 var seam
 var window
+var rear_glass
+var front_windows = []
 var carpet
 
 # Rounded leather upholstery with continuous normals along the piping.
@@ -76,7 +78,8 @@ func build(cockpit):
 	h.box(self,Vector3(0,1.044,1.814),Vector3(1.812,.115,.651),h.rubber)
 	h.box(self,Vector3(0,.674,2.104),Vector3(1.81,.78,.72),h.black)
 	h.box(self,Vector3(0,1.679,.416),Vector3(1.715,.143,1.914),h.wool)
-	h.box(self,Vector3(0,1.355,1.65),Vector3(1.63,.012,.94),window,Vector3(36,0,0))
+	rear_glass = window.duplicate()
+	h.box(self,Vector3(0,1.355,1.65),Vector3(1.63,.012,.94),rear_glass,Vector3(36,0,0))
 	for j in 10:
 		h.box(self,Vector3(0,1.12+j*.049,1.94-j*.0675),Vector3(1.53,.0014,.0014),h.trim)
 	h.box(self,Vector3(0,1.12,1.882),Vector3(.358,.053,.13),h.black)
@@ -87,7 +90,10 @@ func build(cockpit):
 		h.box(self,Vector3(side*.832,1.031,1.05),Vector3(.171,.123,1.39),h.leather)
 		h.box(self,Vector3(side*.802,1.367,.414),Vector3(.109,.721,.138),h.rubber,Vector3(0,0,side*7))
 		h.box(self,Vector3(side*.808,1.355,1.474),Vector3(.155,.893,.42),h.wool,Vector3(-39,0,side*6))
-		h.box(self,Vector3(side*.812,1.34,.16),Vector3(.006,.633,2.927),window,Vector3(0,0,side*7))
+		h.box(self,Vector3(side*.812,1.34,1.01),Vector3(.006,.633,1.216),window,Vector3(0,0,side*7))
+		var pane = h.box(self,Vector3(side*.812,1.34,-.44),Vector3(.006,.633,1.69),window,Vector3(0,0,side*7))
+		h.box(pane,Vector3(0,.315,0),Vector3(.006,.003,1.66),h.trim)
+		front_windows.append(pane)
 		h.box(self,Vector3(side*.774,1.596,.426),Vector3(.124,.114,1.965),h.wool)
 		h.box(self,Vector3(side*.767,.906,1.026),Vector3(.04,.059,1.048),h.lacquer)
 		for z in [-.201,.991]:
@@ -132,7 +138,7 @@ func build(cockpit):
 	rear_lamp.light_cull_mask = 2
 	rear_lamp.light_color = Color("a6c8ef")
 	rear_lamp.omni_range = 1.94
-	rear_lamp.light_energy = .31
+	rear_lamp.light_energy = .038
 	rear_lamp.light_volumetric_fog_energy = 0
 
 func side_camera(side):

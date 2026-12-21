@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, skip_vertex_transform, diffuse_lambert_wrap, specular_disabled;
 uniform float elapsed = 0.0;
+uniform float gust = 0.;
 uniform vec3 velocity = vec3(0.);
 varying float opacity;
 varying float exposure;
@@ -12,7 +13,7 @@ void vertex() {
 	float phase = seed.x*182. + elapsed*(.55+seed.y);
 	vec3 fall = vec3(.38,-.72-seed.w*.85,-.16);
 	vec3 cell = vec3(42.,12.,42.);
-	vec3 drift = fall*elapsed+vec3(sin(phase)*.24,0.,cos(phase)*.15);
+	vec3 drift = fall*elapsed+vec3(gust,0.,-.45*gust)+vec3(sin(phase)*.24,0.,cos(phase)*.15);
 	vec3 delta = mod(seed.xyz*cell+drift-CAMERA_POSITION_WORLD,cell)-.5*cell;
 	vec3 eye = mat3(VIEW_MATRIX)*delta;
 	float z = max(.01,-eye.z);

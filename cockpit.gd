@@ -5,6 +5,9 @@ var wheel = Node3D.new()
 var instruments
 var radio
 var rear
+var bounce = OmniLight3D.new()
+var spill = OmniLight3D.new()
+var warm = OmniLight3D.new()
 var inside = preload("res://interior.gd").new()
 var screen = preload("res://windshield.gd").new()
 const Finish = preload("res://cabin_materials.gd")
@@ -111,7 +114,7 @@ func stitches(parent,points,material,radius):
 	obj.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(obj)
 
-func steering():
+func steering(driver):
 	var column = Node3D.new()
 	add_child(column)
 	column.position = Vector3(SEAT,1.04,-0.565)
@@ -129,6 +132,8 @@ func steering():
 		oval(arm,Vector3(side*0.124,0,-0.004),Vector3(0.147,0.067,0.048),grip)
 		box(arm,Vector3(side*0.123,0,0.017),Vector3(0.063,0.041,0.009),black)
 		for j in 3:
+			var key = ["louder","quieter","prev"][j] if side<0 else ["play","auto","next"][j]
+			driver.controls.bind(arm,Vector3(side*(.104+.019*j),.003,.027),key,.014)
 			box(arm,Vector3(side*(0.104+0.019*j),0,0.023),Vector3(0.017,0.029,0.005),rubber)
 			box(arm,Vector3(side*(0.104+0.019*j),0.003,0.026),Vector3(0.006,0.001,0.001),orange)
 		oval(wheel,Vector3(side*.167,.062,0),Vector3(.048,.068,.04),grip)
@@ -250,6 +255,9 @@ func dashboard(driver):
 		box(center,Vector3(.065*side,.1,.032),Vector3(.022,.002,.001),silver)
 		rod(center,Vector3(side*0.118,0.016,0.01),Vector3(side*0.118,0.016,0.044),0.014,rubber)
 		rim(center,Vector3(side*0.118,0.016,0.043),0.013,0.001,silver)
+	driver.controls.bind(center,Vector3(-.118,.016,.044),"volume",.022)
+	driver.controls.bind(center,Vector3(.118,.016,.044),"dimmer",.022)
+	driver.controls.bind(center,Vector3(0,.015,.027),"play",.032)
 	radio = display_panel(driver,center,Vector3(0,0.015,0.027),Vector2(0.19,0.034),2)
 	for side in [-1,1]:
 		box(center,Vector3(.118*side,.023,.044),Vector3(.0014,.006,.001),orange)
@@ -271,6 +279,7 @@ func dashboard(driver):
 		box(stack,Vector3(.135*side,-.148,.003),Vector3(.002,.273,.002),silver)
 	for i in 8:
 		var x = -.1085+i*.031
+		driver.controls.bind(stack,Vector3(x,-.018,.015),driver.controls.TOP[i],.018)
 		inside.pad(stack,Vector3(x,-.018,.01),Vector3(.029,.019,.01),black)
 		box(stack,Vector3(x,-.019,.015),Vector3(.006,.001,.001),orange)
 		if i<6:
@@ -284,11 +293,15 @@ func dashboard(driver):
 			var a = -2.29+j*.382
 			var p = Vector3(x+.034*sin(a),-.078+.034*cos(a),.008)
 			box(stack,p,Vector3(.0015,.003 if j%3 else .005,.002),orange,Vector3(0,0,-rad_to_deg(a)))
-		var line = Vector3(sin(i-1.),cos(i-1.),0.)
-		var button = Vector3(x,-.078,.029)
-		rod(stack,button+line*.014,button+line*.024,.0012,orange)
+		var pointer = Node3D.new()
+		stack.add_child(pointer)
+		pointer.position = Vector3(x,-.078,.029)
+		rod(pointer,Vector3.UP*.014,Vector3.UP*.024,.0012,orange)
+		driver.controls.pointers.append(pointer)
+		driver.controls.bind(stack,pointer.position,driver.controls.DIALS[i],.039)
 	for i in 5:
 		var x = -.096+.048*i
+		driver.controls.bind(stack,Vector3(x,-.145,.017),driver.controls.LOWER[i],.024)
 		inside.pad(stack,Vector3(x,-.145,.009),Vector3(.045,.024,.016),rubber)
 		box(stack,Vector3(x,-.144,.017),Vector3(.01,.001,.002),orange if i!=2 else trim)
 		if i==2:
@@ -310,7 +323,7 @@ func build(driver):
 	dashboard(driver)
 	add_child(screen)
 	screen.build(self)
-	steering()
+	steering(driver)
 	box(self,Vector3(0,1.667,-.502),Vector3(1.75,0.122,.13),wool)
 	box(self,Vector3(0,1.655,-0.524),Vector3(1.66,0.08,0.11),rubber)
 	var hood = paint("172337",.19,.67)
@@ -380,30 +393,27 @@ func build(driver):
 		reflection = reflection.duplicate()
 		reflection.albedo_texture = inside.side_camera(side)
 		place(self,ellipse,Vector3(side*.986,1.144,-.733),reflection,Vector3(0,-side*24,0))
-	var bounce = OmniLight3D.new()
 	add_child(bounce)
 	bounce.position = Vector3(-.32,1.49,-.63)
 	bounce.light_color = Color("bdcfe5")
 	bounce.light_cull_mask = 2
 	bounce.omni_range = 1.8
-	bounce.light_energy = .41
+	bounce.light_energy = .052
 	bounce.light_volumetric_fog_energy = 0.
 	# Warm spill from the radio face catches the underside of the wheel.
-	var spill = OmniLight3D.new()
 	add_child(spill)
 	spill.position = Vector3(.016,1.02,-.512)
 	spill.light_color = Color("ff9e59")
 	spill.light_cull_mask = 2
-	spill.light_energy = .125
+	spill.light_energy = .016
 	spill.omni_range = .68
 	spill.light_volumetric_fog_energy = 0.
-	var warm = OmniLight3D.new()
 	add_child(warm)
 	warm.position = Vector3(SEAT,1.10,-.681)
 	warm.light_color = Color("ff6923")
 	warm.light_cull_mask = 2
 	warm.omni_range = .37
-	warm.light_energy = .24
+	warm.light_energy = .029
 	warm.light_volumetric_fog_energy = 0.
 
 func sync(driver,refresh=false):

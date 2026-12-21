@@ -24,8 +24,12 @@ const PRESETS = [
 ]
 var values = PRESETS[2] + [2,0]
 var saved = true
+var rate = 1
+var dimmer = 2
 
 func restore(config):
+	dimmer = clampi(int(config.get_value("car","dimmer",2)),1,4)
+	rate = clampi(int(config.get_value("car","rate",1)),0,2)
 	for i in KEYS.size():
 		var v = config.get_value("graphics",KEYS[i],values[i])
 		if v is int and v>=0 and v<OPTIONS[i].size(): values[i] = v
@@ -33,6 +37,8 @@ func restore(config):
 func save(wipers):
 	var config = ConfigFile.new()
 	config.set_value("car","wipers",wipers)
+	config.set_value("car","rate",rate)
+	config.set_value("car","dimmer",dimmer)
 	for i in KEYS.size(): config.set_value("graphics",KEYS[i],values[i])
 	saved = config.save(FILE)==OK
 

@@ -3,7 +3,7 @@ extends Node3D
 const ANGLE = 0.838
 const CENTER = Vector3(0,1.357,-.912)
 const COUNT = 780
-const MAX_MARKS = 104
+const MAX_MARKS = 245
 var loose = MultiMesh.new()
 var spots = MultiMesh.new()
 var flying = []
@@ -12,7 +12,22 @@ var amount = 0.0
 enum Mode { OFF, AUTO, ON }
 var mode = Mode.AUTO
 var timer = 0.0
-const PERIOD = 1.32
+const PERIODS = [1.87,1.32,.81]
+var rate = 1
+var period = 1.32
+var wet = 0.
+var frost = .52
+var fogging = .04
+var spray = 0.
+var spray_delay = 0.
+var passes = 0
+var deposition = 0.
+var climate = .24
+var snowfall = .35
+var blade_speed = 0.
+var last_angle = 0.
+var automatic_lock = 0.
+var moving_drops = 0
 var glass_material
 var cleared = 0.0
 var cycles = 0
@@ -76,6 +91,11 @@ func build(h):
 		mist.append([obj,mat,side])
 	make_batch(loose,COUNT,texture)
 	make_batch(spots,MAX_MARKS,texture)
+	var drops = ShaderMaterial.new()
+	drops.shader = preload("res://drops.gdshader")
+	drops.set_shader_parameter("powder",texture)
+	drops.render_priority = 4
+	spots.mesh.material = drops
 	var glass = QuadMesh.new()
 	glass.size = Vector2(1.64,.805)
 	var shader = Shader.new()
@@ -85,6 +105,9 @@ render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 uniform sampler2D instruments : source_color, filter_linear;
 uniform sampler2D grain : repeat_enable;
 uniform float swept = 0.;
+uniform float ice = .52;
+uniform float fogging = .04;
+uniform float wet = 0.;
 float blade(vec2 p,float x){
 	vec2 q = vec2(x-p.x,p.y+.369);
 	return (1.-smoothstep(.704,.735,length(q)))*smoothstep(.112,.14,length(q))*(1.-smoothstep(swept,swept+.016,atan(q.y,q.x)))*step(.001,q.y);
@@ -95,15 +118,18 @@ void fragment(){
 	vec2 xy = (uv-.5)*vec2(1.64,-.805);
 	float wiped = max(blade(xy,-.056),blade(xy,.718));
 	float cloud = texture(grain,uv*vec2(7.5,4.)).r;
-	float frost = smoothstep(.82,1.06,edge+.085*cloud)*(1.-.84*wiped);
+	float frost = smoothstep(.98-.29*ice,1.10,edge+.118*cloud)*(1.-.84*wiped)*ice;
+	float breath = fogging*(.28+.72*smoothstep(.15,.90,edge+cloud*.13));
+	float arc = length(vec2(xy.x-(xy.x<-.04 ? -.056 : .718),xy.y+.369));
+	float streak = wiped*wet*(.5+.25*sin(arc*730.)+.25*sin(arc*223.))*smoothstep(.15,.68,arc);
 	vec2 reflected = (uv-vec2(.28,.778))*vec2(3.55,-4.75)+vec2(.5)+VIEW.xy*.18;
 	float mask = (1.-smoothstep(.41,.5,abs(reflected.x-.5)))*(1.-smoothstep(.39,.5,abs(reflected.y-.5)));
 	vec3 glow = texture(instruments,reflected).rgb*mask;
 	float dust = texture(grain,uv*vec2(19.,9.)).r;
 	float bead = texture(grain,uv*vec2(131.,63.)).r*pow(cloud,3.)*(1.-wiped);
 	float fresnel = pow(1.-abs(dot(NORMAL,VIEW)),3.);
-	ALBEDO = vec3(.085,.135,.205)+glow*.55+frost*.25;
-	ALPHA = .012+.018*dust+.20*frost+.27*glow.r+.087*bead+.012*fresnel+.027*cloud*(1.-wiped);
+	ALBEDO = vec3(.085,.135,.205)+glow*.55+frost*.43+breath*.19+streak*.23;
+	ALPHA = .012+.018*dust+.33*frost+.35*breath+.16*streak+.27*glow.r+.087*bead+.012*fresnel+.027*cloud*(1.-wiped);
 }
 """
 	var material = ShaderMaterial.new()
@@ -128,6 +154,8 @@ void fragment(){
 
 func set_mode(value):
 	mode = value
+	passes = 0
+	spray_delay = 0.
 	wipe_delay = -1.0
 	if timer<=0 and mode==Mode.ON: wipe()
 
@@ -137,8 +165,22 @@ func toggle():
 func mode_name():
 	return ["Выкл.", "Авто", "Вкл."][mode]
 
+func set_rate(value):
+	var fraction = timer/period
+	rate = posmod(value,3)
+	period = PERIODS[rate]
+	timer = fraction*period
+
+func wash():
+	# Two complete cleaning strokes, then honour the selected permanent mode.
+	spray = .56
+	spray_delay = .27
+	passes = 2
+	wet = 1.
+
 func wipe():
-	timer = PERIOD
+	period = PERIODS[rate]
+	timer = period
 	wipe_delay = -1
 
 func launch(side,intensity):
@@ -151,7 +193,35 @@ func launch(side,intensity):
 	var radius = .006+.049*pow(rng.randf(),2.3)
 	flying.append([start,v,t,target,radius])
 
+func deposit(point,size,water=false):
+	if marks.size()>=MAX_MARKS: return
+	var life = rng.randf_range(3.,7.)
+	# Glass coordinates, diameter, remaining life, thaw, downward velocity, wind phase.
+	marks.append([point,size,life,1. if water else 0.,0.,rng.randf()*TAU])
+
+func weather(dt,speed):
+	automatic_lock = maxf(0.,automatic_lock-dt)
+	wet = maxf(0.,wet-dt*.24)
+	frost = clampf(frost+dt*(.009+.01*snowfall-.061*climate),.0,1.)
+	fogging = clampf(fogging+dt*(.014-.074*climate),0.,.9)
+	deposition += dt*snowfall*(1.9+absf(speed)*.95)
+	while deposition>=1.:
+		deposition -= 1.
+		deposit(Vector3(rng.randf_range(-.79,.79),rng.randf_range(-.32,.365),0.),rng.randf_range(.003,.012))
+	if spray>0.:
+		spray -= dt
+		for i in ceili(250.*dt):
+			var k = rng.randf()
+			var x = rng.randf_range(-.17,.17)*(.5+k)+(.31 if rng.randf()>.5 else -.41)
+			deposit(Vector3(x,-.34+k*.56,0.),rng.randf_range(.004,.016),true)
+	if spray_delay>0.:
+		spray_delay = maxf(0.,spray_delay-dt)
+	if spray_delay<=0. and passes>0 and timer<=0.:
+		passes -= 1
+		wipe()
+
 func advance(dt,offset,speed):
+	weather(dt,speed)
 	var intensity = smoothstep(2.62,3.8,absf(offset))*smoothstep(1.6,13.0,speed)
 	for entry in mist:
 		var ratio = intensity if signf(offset)==entry[2] else 0.0
@@ -171,7 +241,7 @@ func advance(dt,offset,speed):
 		if f[2]<=0:
 			hits += 1
 			if marks.size()<MAX_MARKS and rng.randf()<.34:
-				marks.append([f[3],f[4]*rng.randf_range(.65,1.52),rng.randf_range(1.8,4.2),rng.randf()*TAU])
+				deposit(f[3],f[4]*rng.randf_range(.65,1.52))
 				if mode==Mode.AUTO and wipe_delay<0 and timer<=0: wipe_delay = .68
 			flying.remove_at(i)
 	loose.visible_instance_count = flying.size()
@@ -179,7 +249,7 @@ func advance(dt,offset,speed):
 		var f = flying[i]
 		loose.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3(f[4],f[4]*1.4+.004,1)),f[0]))
 		loose.set_instance_color(i,Color(.78,.85,.94,.65))
-	if mode==Mode.AUTO and timer<=0 and wipe_delay<0 and marks.size()>8: wipe_delay = .68
+	if mode==Mode.AUTO and timer<=0 and wipe_delay<0 and automatic_lock<=0 and marks.size()>24: wipe_delay = .68
 	if mode==Mode.AUTO and wipe_delay>=0:
 		wipe_delay -= dt
 		if wipe_delay<=0: wipe()
@@ -187,23 +257,40 @@ func advance(dt,offset,speed):
 		timer -= dt
 		if timer<=0:
 			cycles += 1
-			timer = timer+PERIOD if mode==Mode.ON else 0.0
-	var angle = .685*(1.0-cos(TAU*timer/PERIOD))
+			automatic_lock = 2.5
+			if mode==Mode.ON: timer += period
+			else: timer = 0.0
+	var angle = .685*(1.0-cos(TAU*timer/period))
+	blade_speed = absf(angle-last_angle)/maxf(dt,.001)
+	if blade_speed>.1: wet = maxf(wet,minf(.5,marks.size()*.024))
 	cleared = maxf(angle,cleared-dt*.032)
+	glass_material.set_shader_parameter("ice",frost)
+	glass_material.set_shader_parameter("wet",wet)
+	glass_material.set_shader_parameter("fogging",fogging)
 	glass_material.set_shader_parameter("swept",cleared)
 	for blade in blades: blade.rotation.z = -angle
+	moving_drops = 0
 	for i in range(marks.size()-1,-1,-1):
 		var m = marks[i]
 		m[2] -= dt
-		m[0].y -= .025*dt
+		m[3] = minf(1.,m[3]+dt*(.39+climate*.94))
+		if m[3]>.66:
+			moving_drops += 1
+			m[4] = move_toward(m[4],clampf(m[1]*9.-.032,.003,.22),dt*.18)
+			m[0].y -= m[4]*dt
+			m[0].x += dt*m[4]*.16*sin(m[5]+m[0].y*63.)
 		for x in [-.056,.718]:
 			var q = Vector2(x-m[0].x,m[0].y+.369)
-			if timer>0 and q.length()<.765 and q.angle()<angle+.08 and q.x>0: m[2]=0
+			if (timer>0 or last_angle>0) and q.length()>.12 and q.length()<.744 and q.x>0:
+				if q.angle()>=minf(angle,last_angle)-.01 and q.angle()<=maxf(angle,last_angle)+.14:
+					m[2] = 0.
 		if m[2]<=0 or m[0].y<-.385: marks.remove_at(i)
+	last_angle = angle
 	spots.visible_instance_count = marks.size()
 	for i in marks.size():
 		var m = marks[i]
 		var point = CENTER+(m[0]+Vector3(0,0,.005)).rotated(Vector3.RIGHT,ANGLE)
-		var rot = Basis(Vector3.RIGHT,ANGLE)*Basis(Vector3.BACK,m[3])
-		spots.set_instance_transform(i,Transform3D(rot.scaled(Vector3.ONE*m[1]),point))
-		spots.set_instance_color(i,Color(.67,.75,.88,.68*minf(1,m[2])))
+		var size = m[1]*lerpf(1.,.51,m[3])
+		var rot = Basis(Vector3.RIGHT,ANGLE).scaled_local(Vector3(size,size*(1.+m[4]*3.),1.))
+		spots.set_instance_transform(i,Transform3D(rot,point))
+		spots.set_instance_color(i,Color(m[3],1.,1.,minf(1.,m[2])))
