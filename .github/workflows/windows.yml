@@ -1,0 +1,38 @@
+name: MIDNIGHT Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.8 and Windows release template
+        run: |
+          set -eu
+          base=https://github.com/godotengine/godot-builds/releases/download/4.8-stable
+          cd "$RUNNER_TEMP"
+          curl -fLsS --retry 3 "$base/Godot_v4.8-stable_linux.x86_64.zip" -o engine.zip
+          curl -fLsS --retry 3 "$base/Godot_v4.8-stable_export_templates.tpz" -o templates.zip
+          unzip -q engine.zip
+          mv Godot_v4.8-stable_linux.x86_64 godot
+          chmod +x godot
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          dest="$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p "$dest"
+          unzip -qj templates.zip templates/windows_release_x86_64.exe -d "$dest"
+      - name: Test and export
+        run: |
+          godot --headless --import
+          godot --headless --quit-after 10
+          godot --headless --export-release "Windows Desktop" "$RUNNER_TEMP/MIDNIGHT.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MIDNIGHT-Windows
+          path: ${{ runner.temp }}/MIDNIGHT.exe
+          if-no-files-found: error
+          retention-days: 7
