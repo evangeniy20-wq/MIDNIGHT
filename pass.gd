@@ -1,6 +1,9 @@
 extends Node3D
 const LENGTH = 32000.0
 const STEP = 64
+var highway = false
+var freeway = preload("res://highway.gd").new()
+var winter_path : PackedVector3Array
 var path := PackedVector3Array()
 var chunks := {}
 var firs := []
@@ -63,9 +66,23 @@ func _init():
 		firs.append(species(j))
 		brush.append(thicket(j))
 
+func switch_route(enabled):
+	if highway==enabled: return
+	if worker.is_started(): worker.wait_to_finish()
+	ready_data.clear()
+	for node in chunks.values(): node.free()
+	chunks.clear()
+	last = -999
+	highway = enabled
+	if highway:
+		winter_path = path
+		freeway.prepare()
+		path = freeway.route
+	else: path = winter_path
+
 func at(s:float) -> Vector3:
 	var i = floori(s)
-	return path[posmod(i,32000)].lerp(path[posmod(i+1,32000)],s-i)
+	return path[posmod(i,path.size())].lerp(path[posmod(i+1,path.size())],s-i)
 
 func forward(s:float) -> Vector3:
 	return (at(s+3)-at(s-3)).normalized()
@@ -366,6 +383,7 @@ var baking = -1000000
 var ready_data = {}
 
 func _process(_delta):
+	if highway: return
 	if worker.is_started():
 		if worker.is_alive(): return
 		ready_data[baking] = worker.wait_to_finish()
@@ -470,6 +488,9 @@ func build(index:int):
 	var node = Node3D.new()
 	add_child(node)
 	chunks[index] = node
+	if highway:
+		freeway.build(self,node,posmod(index,960))
+		return
 	var start = index*STEP
 	var rng = RandomNumberGenerator.new()
 	rng.seed = posmod(index,500)+331

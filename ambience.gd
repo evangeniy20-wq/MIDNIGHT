@@ -3,6 +3,10 @@ extends RefCounted
 # Synthesis runs in the same clock as the audio stream, independently of scene FPS.
 const RATE = 22050.
 const STEP = TAU/RATE
+var impact = 0.
+var passing = 0.
+var echo = PackedFloat32Array()
+var cursor = 0
 var phase = 0.
 var tick_phase = 0.
 var motor_phase = 0.
@@ -19,10 +23,14 @@ var frames = PackedVector2Array()
 
 func render(d,count):
 	frames.resize(count)
+	if echo.is_empty(): echo.resize(2891)
+	var flow = d.traffic.rush
+	var doppler = STEP*124.*d.traffic.pitch
 	var c = d.controls
 	var glass = d.cabin.screen
 	var motion = minf(1.,absf(d.speed)/31.)
 	var shoulder = smoothstep(2.56,3.54,absf(d.offset))
+	if d.highway: shoulder = smoothstep(7.,7.53,absf(d.offset))
 	var tyre = sqrt(motion)*(.056+.095*shoulder)
 	var fan = .010*(4 if c.defrost else c.fan)
 	var breeze = .011+.10*motion*motion+.018*d.weather.storm
@@ -57,5 +65,11 @@ func render(d,count):
 		motor_phase = fmod(motor_phase+STEP*219.,TAU)
 		var mechanisms = electric*sin(motor_phase)+pump*(.34*sin(motor_phase*2.)+.5*l)+swish*(grain+.21*r)
 		var center = engine+crush+mechanisms+relay
-		frames[i] = gain*Vector2(center+air_l*wind_l,center+air_r*wind_r)
+		passing = fmod(passing+doppler,TAU)
+		var whoosh = (.081*sin(passing)+.51*grain+.18*l)
+		center += impact*(l+2.*low)+echo[cursor]*d.tunnel*.43
+		impact *= .9988
+		echo[cursor] = center
+		cursor = (cursor+1)%echo.size()
+		frames[i] = gain*(Vector2(center+air_l*wind_l,center+air_r*wind_r)+flow*whoosh)
 	return frames

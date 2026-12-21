@@ -277,14 +277,14 @@ func advance(dt,offset,speed):
 		if m[3]>.66:
 			moving_drops += 1
 			m[4] = move_toward(m[4],clampf(m[1]*9.-.032,.003,.22),dt*.18)
-			m[0].y -= m[4]*dt
-			m[0].x += dt*m[4]*.16*sin(m[5]+m[0].y*63.)
+			m[0].y -= m[4]*dt*(1.-smoothstep(13.,48.,absf(speed))*1.64)
+			m[0].x += dt*m[4]*(.16*sin(m[5]+m[0].y*63.)+.032*absf(speed)*m[0].x)
 		for x in [-.056,.718]:
 			var q = Vector2(x-m[0].x,m[0].y+.369)
 			if (timer>0 or last_angle>0) and q.length()>.12 and q.length()<.744 and q.x>0:
 				if q.angle()>=minf(angle,last_angle)-.01 and q.angle()<=maxf(angle,last_angle)+.14:
 					m[2] = 0.
-		if m[2]<=0 or m[0].y<-.385: marks.remove_at(i)
+		if m[2]<=0 or m[0].y<-.385 or m[0].y>.391 or absf(m[0].x)>.806: marks.remove_at(i)
 	last_angle = angle
 	spots.visible_instance_count = marks.size()
 	for i in marks.size():

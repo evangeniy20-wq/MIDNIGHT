@@ -1,4 +1,14 @@
 extends Node3D
+var highway = false
+var traffic = preload("res://traffic.gd").new()
+var cabin_flash = OmniLight3D.new()
+var tunnel = 0.
+var sport = false
+var gear = 1
+var shift = 0.
+var lane = 5.62
+var routes_open = false
+var navigation = true
 var road = preload("res://pass.gd").new()
 var hud = preload("res://panel.gd").new()
 var cabin = preload("res://cockpit.gd").new()
@@ -45,6 +55,13 @@ var roof_light = OmniLight3D.new()
 
 func _ready():
 	add_child(road)
+	add_child(traffic)
+	car.add_child(cabin_flash)
+	cabin_flash.position = Vector3(-.25,1.66,-.83)
+	cabin_flash.light_cull_mask = 2
+	cabin_flash.omni_range = 2.5
+	cabin_flash.light_volumetric_fog_energy = 0
+	cabin_flash.light_energy = 0
 	add_child(car)
 	car.add_child(camera)
 	camera.position = Vector3(-0.36,1.36,0)
@@ -195,8 +212,63 @@ func _ready():
 	hud.driver = self
 	layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	position_car()
+	select_route(graphics.highway)
 	graphics.apply(self)
+
+func select_route(enabled):
+	highway = enabled
+	graphics.highway = enabled
+	road.switch_route(enabled)
+	s = 0.
+	tunnel = 0.
+	sport = false
+	look = Vector2.ZERO
+	reset_car()
+	weather.advance(0.,self)
+	update_lights(0.)
+
+func reset_car():
+	speed = 0.
+	offset = 5.62 if highway else 0.
+	lane = offset
+	yaw = 0.
+	spin = 0.
+	steer = 0.
+	cruise = false
+	accel = 0.
+	gear = 1
+	shift = 0.
+	head_pitch = 0.
+	heave = 0.
+	heave_v = 0.
+	position_car()
+	traffic.reset(self)
+
+func update_lights(dt):
+	var intensity = 0.
+	if highway:
+		var under = road.freeway.tunnel(s)
+		tunnel = move_toward(tunnel,1. if under else 0.,dt*1.52)
+		var pulse = exp(-pow((fposmod(s+12.,32.)-16.)/6.7,2.)) if road.freeway.lit(s) else 0.
+		var red = traffic.redness
+		var white = traffic.glare
+		intensity = (0.046+.027*cos(s*.7854) if under else .063*pulse)+.076*white+.103*red
+		cabin_flash.light_color = Color("ffc98a").lerp(Color("acccff"),minf(1.,white*2.)).lerp(Color("ff2b0d"),red)
+		flakes.visible = not under
+	else:
+		flakes.visible = true
+	cabin_flash.light_energy = intensity
+	env.tonemap_exposure = [.80,.90,1.,1.1,1.2][graphics.values[9]]*(1.+.21*tunnel-.12*traffic.glare)
+	env.glow_intensity = .69+.29*traffic.glare
+
+func toggle_cruise():
+	cruise = not cruise
+	if cruise and highway:
+		lane = 1.89 if offset<3.75 else 5.62
+
+func notice(msg):
+	controls.info = msg
+	controls.timeout = 2.
 
 func beams():
 	pool.light_energy = .68 if high else .41
@@ -237,6 +309,7 @@ func menu(value):
 	if controls.active: controls.focus(false)
 	graphics_open = false
 	settings_open = false
+	routes_open = false
 	parked = value
 	if not parked and not motor.playing: motor.play()
 	look = Vector2.ZERO
@@ -252,6 +325,22 @@ func menu_action(hit):
 		graphics.step((hit-20)>>1,-1 if hit%2==0 else 1,self)
 		return
 	match hit:
+		46: routes_open = true
+		47,48:
+			if highway!=(hit==47):
+				select_route(hit==47)
+				save_wipers()
+			routes_open = false
+		49:
+			graphics.traffic = (graphics.traffic+1)%4
+			traffic.reset(self)
+			save_wipers()
+		50:
+			graphics.limit = graphics.limit+10 if graphics.limit<160 else 60
+			save_wipers()
+		51:
+			graphics.gloves = not graphics.gloves
+			save_wipers()
 		15: graphics_open = true
 		42: controls.activate("dimmer",1 if controls.dimmer<4 else -3)
 		43: controls.activate("rate")
@@ -265,6 +354,7 @@ func menu_action(hit):
 		2: settings_open = true
 		3: get_tree().quit()
 		4:
+			routes_open = false
 			settings_open = false
 			graphics_open = false
 		5:
@@ -274,7 +364,7 @@ func menu_action(hit):
 			high = not high
 			beams()
 		7:
-			cruise = not cruise
+			toggle_cruise()
 		8:
 			cabin_lamp = not cabin_lamp
 			roof_light.visible = cabin_lamp
@@ -316,7 +406,7 @@ func _input(e):
 	match e.physical_keycode:
 		KEY_ESCAPE:
 			if controls.active: controls.focus(false)
-			elif settings_open or graphics_open: menu_action(4)
+			elif settings_open or graphics_open or routes_open: menu_action(4)
 			else: menu(not parked)
 		KEY_ENTER: menu(false)
 		KEY_TAB:
@@ -358,25 +448,32 @@ func _input(e):
 			high = not high
 			beams()
 		KEY_C:
-			cruise = not cruise
+			toggle_cruise()
 			menu(false)
-		KEY_R:
-			speed = 0
-			offset = 0
-			yaw = 0
-			spin = 0
-			steer = 0
-			cruise = false
-			accel = 0.
-			head_pitch = 0.
-			heave = 0.
-			heave_v = 0.
-			position_car()
+		KEY_R: reset_car()
+		KEY_V:
+			if highway:
+				sport = not sport
+				notice("SPORT" if sport else "DRIVE")
+		KEY_T:
+			if highway:
+				menu_action(49)
+				notice("Трафик   "+traffic.LEVELS[graphics.traffic])
+		KEY_Z:
+			navigation = not navigation
+		KEY_COMMA,KEY_PERIOD:
+			if highway:
+				graphics.limit = clampi(graphics.limit+(10 if e.physical_keycode==KEY_PERIOD else -10),60,160)
+				notice("Круиз   %d км/ч" % graphics.limit)
+				save_wipers()
 
 func held(key): return Input.is_physical_key_pressed(key)
 
 func drive(dt,gas,brake,hand,turn):
 	if gas or brake or hand or turn!=0: cruise = false
+	if highway:
+		motorway(dt,gas,brake,hand,turn)
+		return
 	var k = road.bend(s)
 	var desired = turn
 	var acceleration = -signf(speed)*0.46
@@ -407,6 +504,47 @@ func drive(dt,gas,brake,hand,turn):
 		spin = 0
 	rpm = lerpf(rpm,790+absf(speed)*143/[1.0,1.55,2.15,2.8][int(absf(speed)>10)+int(absf(speed)>18)+int(absf(speed)>26)],dt*6)
 
+func motorway(dt,gas,brake,hand,turn):
+	var v = absf(speed)
+	var k = road.bend(s)
+	var desired = turn
+	var drag = signf(speed)*(.26+.00124*v*v)+maxf(absf(offset)-7.2,0.)*speed*.08
+	var thrust = -drag
+	if cruise:
+		var target = traffic.adaptive(self,graphics.limit/3.6,lane)
+		thrust = clampf((target-speed)*1.25,-7.2,3.3)
+		if speed<=0. and thrust<0.: thrust = 0.
+		# Follow the arc while converging on the selected lane with damped lateral velocity.
+		var ref = road.bend(s+v*.16)
+		desired = clampf((ref*v*v+(lane-offset)*1.37-yaw*v*2.35)/6.,-1.,1.)
+	elif hand: thrust -= signf(speed)*6.
+	elif brake: thrust = -8.2 if speed>0. else -2.35
+	elif gas: thrust += (5.55 if sport else 4.65)*maxf(.61,1.-v*.006)*(0.26 if shift>0. else 1.)
+	speed = clampf(speed+thrust*dt,-6.,58.)
+	if absf(speed)<.14 and not (gas or brake or cruise): speed = 0.
+	steer = lerpf(steer,desired,1.-exp(-dt*(8. if cruise else 5.8 if turn else 9.)))
+	var angular = (6. if cruise else 3. if hand else 7.)/maxf(5.,v)
+	var target_spin = steer*minf(angular,v*.18)*signf(speed)
+	spin = lerpf(spin,target_spin,1.-exp(-dt*(8. if cruise else 6.)))
+	yaw = clampf(yaw+(spin-k*speed)*dt,-.83,.83)
+	offset += speed*sin(yaw)*dt
+	s += speed*cos(yaw)*dt
+	if absf(offset)>7.56:
+		offset = signf(offset)*7.5
+		yaw = -.045*signf(offset*speed)
+		speed *= .64
+		spin = 0.
+		audio.impact = .16
+	shift = maxf(0.,shift-dt)
+	var ratios = [0.,399.,234.,154.,115.,91.]
+	var old_gear = gear
+	if shift<=0.:
+		var up = 6100. if sport else 5250. if gas else 2900.
+		if gear<5 and v*ratios[gear]>up: gear += 1
+		elif gear>1 and v*ratios[gear-1]<(up-710. if gas else 1990.): gear -= 1
+		if gear!=old_gear: shift = .23
+	rpm = lerpf(rpm,maxf(790.+800.*int(gas),v*ratios[gear]),1.-exp(-dt*9.))
+
 func position_car():
 	road.stream(s)
 	car.position = road.at(s)+road.right(s)*offset
@@ -430,16 +568,21 @@ func _physics_process(dt):
 	if parked: return
 	var old_speed = speed
 	drive(dt,held(KEY_W) or held(KEY_UP),held(KEY_S) or held(KEY_DOWN),held(KEY_SPACE),int(held(KEY_D) or held(KEY_RIGHT))-int(held(KEY_A) or held(KEY_LEFT)))
+	if highway: traffic.advance(self,dt)
 	accel = lerpf(accel,clampf((speed-old_speed)/dt,-7.,5.),1.-exp(-dt*6.))
 	head_pitch = lerpf(head_pitch,accel*.0028,1.-exp(-dt*6.))
 	var bump = (sin(s*1.72)*.003+sin(s*.84)*.004+sin(s*4.9)*.001)*minf(1.,absf(speed)*.17)
+	if highway:
+		bump *= .29
+		if posmod(floori(s/64.),96) in range(42,51): bump -= .008*exp(-pow(fposmod(s,16.)*2.,2.))
 	heave_v += ((bump-heave)*325.-heave_v*21.)*dt
 	heave += heave_v*dt
 	weather.advance(dt,self)
+	update_lights(dt)
 	controls.advance(dt)
 	position_car()
 	flakes.advance(dt,-car.global_basis.z*speed)
-	cabin.screen.advance(dt,offset,speed)
+	cabin.screen.advance(dt,offset if not highway else 0.,speed)
 
 func _process(_dt):
 	hud.queue_redraw()

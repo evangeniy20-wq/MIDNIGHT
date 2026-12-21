@@ -19,25 +19,26 @@ func capture():
 	root.add_child(driver)
 	driver.parked = false
 	driver.set_physics_process(false)
+	driver.select_route(true)
+	driver.cabin.sync(driver,true)
+	await shot("HIGHWAY",4)
+	driver.speed = 27.
+	driver.cruise = true
+	driver.s = 1101.
 	driver.position_car()
-	await shot("NIGHT",4)
-	driver.controls.focus(true)
-	await shot("PANEL",2)
-	driver.controls.focus(false)
-	driver.speed = 14.
-	driver.s = 86.
+	driver.traffic.reset(driver)
+	driver.update_lights(1.)
+	driver.cabin.sync(driver,true)
+	await shot("TUNNEL",3)
+	driver.s = 118.
 	driver.position_car()
-	driver.weather.choose(1,driver)
-	driver.cabin.screen.set_mode(0)
-	for i in 300:
-		driver.weather.advance(1./60.,driver)
-		driver.controls.advance(1./60.)
-		driver.flakes.advance(1./60.,-driver.car.global_basis.z*driver.speed)
-		driver.cabin.screen.advance(1./60.,0.,driver.speed)
-	driver.controls.activate("wash")
-	for i in 44: driver.cabin.screen.advance(1./60.,0.,driver.speed)
-	await shot("SPRAY",3)
+	driver.traffic.reset(driver)
+	driver.look.x = -.45
+	driver.position_car()
+	driver.update_lights(1.)
+	driver.cabin.sync(driver,true)
+	await shot("SERVICE",3)
 	driver.menu(true)
-	driver.menu_action(2)
-	await shot("SETTINGS",2)
+	driver.menu_action(46)
+	await shot("ROUTES",2)
 	quit()

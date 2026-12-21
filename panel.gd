@@ -24,12 +24,16 @@ func dial(center,value,cap,divisions,unit):
 	draw_circle(center,7,RIM)
 
 const CABIN = [5,43,44,6,7,8,42,9,10,11,12,14,45]
-const MAIN = [0,1,2,15,3]
+const MAIN = [0,46,1,2,15,3]
+const ROUTES = [47,48,49,50,51]
 const LEFT = 96
 const WIDTH = 554
 const ROW = 49
 
 func area(i):
+	if i in MAIN: return Rect2(95,size.y*.424+MAIN.find(i)*62,403,53)
+	if i in [47,48]: return Rect2(96,186+106*(i-47),535,92)
+	if i>=49: return Rect2(96,435+(i-49)*55,555,52)
 	if i in CABIN or i==13:
 		var y_cabin = 167+CABIN.find(12 if i==13 else i)*51
 		if i in [12,13]: return Rect2(506+(i-12)*75,y_cabin,69,46)
@@ -38,11 +42,13 @@ func area(i):
 		var y_row = 238+((i-20)>>1)*ROW
 		return Rect2(LEFT+WIDTH-(227 if i%2==0 else 47),y_row,47,ROW-1)
 	if i>=16: return Rect2(LEFT+(i-16)*188,162,178,50)
-	var y = size.y*.49
-	if i in MAIN: return Rect2(95,y+MAIN.find(i)*66,372,56)
 	return Rect2(95,36,150,44)
 
 func item_at(point):
+	if driver.routes_open:
+		for i in ROUTES+[4]:
+			if area(i).has_point(point): return i
+		return -1
 	if driver.graphics_open:
 		for i in [4,16,17,18]:
 			if area(i).has_point(point): return i
@@ -61,6 +67,36 @@ func action_row(index,title,value,hot):
 	text_at(r.position+Vector2(12,32),title,21)
 	var font = ThemeDB.fallback_font
 	text_at(r.position+Vector2(540-font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x,32),value,20,AMBER)
+
+func _routes(hot):
+	text_at(Vector2(102,68),"‹   Назад",21,AMBER if hot==4 else Color.WHITE)
+	text_at(Vector2(96,138),"Маршрут",47)
+	for i in [47,48]:
+		var r = area(i)
+		var selected = (i==47)==driver.highway
+		draw_rect(r,Color("263544") if hot==i else Color("111d2a"))
+		if selected: draw_rect(Rect2(r.position,Vector2(4,92)),AMBER)
+		text_at(r.position+Vector2(20,37),"Ночная трасса" if i==47 else "Зимний перевал",25,AMBER if selected else Color.WHITE)
+		text_at(r.position+Vector2(20,70),"61,4 км    /    Четыре полосы, тоннели, мосты" if i==47 else "32 км    /    Заснеженный лес, серпантины",18,Color("becada"))
+		text_at(r.position+Vector2(490,51),"●" if selected else "›",23,AMBER)
+	action_row(49,"Трафик на трассе",driver.traffic.LEVELS[driver.graphics.traffic],hot)
+	action_row(50,"Скорость круиза",str(driver.graphics.limit)+" км/ч",hot)
+	action_row(51,"Руки на руле","Вкл." if driver.graphics.gloves else "Выкл.",hot)
+	text_at(Vector2(102,655),"Смена маршрута начнёт новую поездку.",18,Color("bdcbd9"))
+	text_at(Vector2(102,697),"T    Трафик      •      V    Спорт      •      Z    Навигация",17,AMBER)
+	text_at(Vector2(102,729),"C    Автопилот      •      <   >    Скорость круиза",17,AMBER)
+
+func guidance():
+	var s = fposmod(driver.s,6144.)
+	var km = fposmod(driver.s,driver.road.path.size())*.001
+	var next = "М-8"
+	var dist = 6144.-s
+	for poi in [[160,"АЗС"],[1088,"Тоннель"],[1888,"АЗС"],[2688,"Мост"],[4192,"АЗС"],[4672,"Тоннель"],[4992,"Город"]]:
+		if poi[0]>s:
+			dist = poi[0]-s
+			next = poi[1]
+			break
+	return "М-8    %.1f км     ↑   %s   %d м" % [km,next,ceili(dist/10.)*10]
 
 func _settings(hot):
 	text_at(Vector2(102,68),"‹   Назад",21,AMBER if hot==4 else Color.WHITE)
@@ -142,9 +178,12 @@ func _draw():
 			draw_line(p,p+Vector2(side*9,-28),AMBER,2,true)
 			text_at(p+Vector2(0,17),"°C" if side<0 else "L",11,AMBER,true)
 		var gear = "AUTO" if driver.cruise else "R" if driver.speed<0 else "D"
+		if driver.highway and driver.speed>=0:
+			gear = str(driver.graphics.limit) if driver.cruise else ("S" if driver.sport else "D")+str(driver.gear)
+			if driver.cruise: text_at(Vector2(97,21),"ACC",10,AMBER,true)
 		text_at(Vector2(-97,41),"%03d" % roundi(absf(driver.speed)*3.6),21,AMBER,true)
 		text_at(Vector2(97,41),gear,18,AMBER,true)
-		text_at(Vector2(226,43),"%05.2f km" % (fposmod(driver.s,32000)/1000),14,AMBER,true)
+		text_at(Vector2(226,43),"%05.2f km" % (fposmod(driver.s,driver.road.path.size())/1000),14,AMBER,true)
 		if driver.controls.lit:
 			for side in [-1,1]:
 				if driver.controls.signal_side in [2,side]:
@@ -160,6 +199,9 @@ func _draw():
 		var title = (driver.status if driver.status else "BMW    BUSINESS CD")
 		if c.timeout>0: title = c.info
 		text_at(Vector2(480,70),title,47 if title.length()<25 else 36,AMBER,true)
+		if driver.navigation and driver.highway:
+			text_at(Vector2(480,135),guidance(),40,AMBER,true)
+			return
 		text_at(Vector2(480,138),"AUX   %02d%%      %d°C   %s     −12°C" % [roundi(driver.volume*100),c.temperature,"MAX" if c.defrost else "F"+str(c.fan)],38,AMBER,true)
 		return
 	if driver.graphics.values[10]:
@@ -171,18 +213,21 @@ func _draw():
 	for i in 155:
 		draw_rect(Rect2(8*i,0,8,h),Color(0.012,0.026,0.05,0.95*(1-pow(i/155.0,2.4))))
 	var active = item_at(get_local_mouse_position())
+	if driver.routes_open:
+		_routes(active)
+		return
 	if driver.graphics_open:
 		_graphics(active)
 		return
 	if driver.settings_open:
 		_settings(active)
 		return
-	text_at(Vector2(98,h*.24),"M I D N I G H T    /    0 7",18,AMBER)
-	text_at(Vector2(88,h*.37),"ПОЛНОЧЬ",90)
-	text_at(Vector2(98,h*.43),"Зимний перевал     /     32 км     /     BMW E39",19,Color("becada"))
+	text_at(Vector2(98,h*.174),"M I D N I G H T    /    0 8",18,AMBER)
+	text_at(Vector2(88,h*.292),"ПОЛНОЧЬ",90)
+	text_at(Vector2(98,h*.36),"Ночная трасса     /     61,4 км     /     BMW E39" if driver.highway else "Зимний перевал     /     32 км     /     BMW E39",19,Color("becada"))
 	for i in MAIN:
 		var r = area(i)
 		draw_rect(r,AMBER if i==0 else Color("27384a") if active==i else Color("101a28"))
-		text_at(r.position+Vector2(20,36),["Продолжить" if driver.s!=0 else "Начать поездку","Моя музыка","В салоне","Настройки графики","Выйти"][MAIN.find(i)],21,INK if i==0 else Color.WHITE)
+		text_at(r.position+Vector2(20,36),["Продолжить" if driver.s!=0 else "Начать поездку","Маршрут и трафик","Моя музыка","В салоне","Настройки графики","Выйти"][MAIN.find(i)],21,INK if i==0 else Color.WHITE)
 		if i!=3: text_at(r.end-Vector2(42,19),"›",29,INK if i==0 else AMBER)
 	text_at(Vector2(98,h-75),"WASD    Ехать     •     C    Автопилот     •     Tab    Панель     •     Esc    Меню",17,Color("b8c2cd"))

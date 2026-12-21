@@ -120,6 +120,7 @@ func steering(driver):
 	column.position = Vector3(SEAT,1.04,-0.565)
 	column.rotation_degrees.x = -20
 	column.add_child(wheel)
+	build_hands()
 	rim(wheel,Vector3.ZERO,0.181,0.0185,grip)
 	rim(wheel,Vector3(0,0,.012),.168,.00085,rubber)
 	rim(wheel,Vector3(0,0,0.012),0.17,0.0014,trim)
@@ -419,6 +420,7 @@ func build(driver):
 func sync(driver,refresh=false):
 	inside.sync(driver,refresh)
 	wheel.rotation.z = -driver.steer*1.52
+	sync_hands(driver)
 	instruments.queue_redraw()
 	if refresh or Engine.get_process_frames()%2==0:
 		radio.queue_redraw()
@@ -426,3 +428,50 @@ func sync(driver,refresh=false):
 		if cam:
 			cam.global_transform = global_transform*Transform3D(Basis(Vector3.UP,PI),Vector3(0,1.38,2.38))
 			rear.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+var arms = []
+func build_hands():
+	var glove = Finish.surface("hide","514841",Vector3.ONE*6.,1.15,.59,.048)
+	var textile = Finish.surface("weave","2c3039",Vector3.ONE*2.,1.28,.83,0.)
+	var thread = paint("aa8a6e",.69)
+	for side in [-1,1]:
+		var hand = Node3D.new()
+		wheel.add_child(hand)
+		hand.position = Vector3(.175*side,.045,0)
+		hand.rotation.z = .25*side
+		# Palm cupped around rim. Individual phalanges wrap behind the leather.
+		oval(hand,Vector3(.026*side,-.014,.026),Vector3(.078,.106,.056),glove)
+		oval(hand,Vector3(.036*side,-.056,.054),Vector3(.081,.094,.069),glove).rotation.x = -.52
+		for i in 4:
+			var y = .036-.021*i
+			var x = (.033-.003*absf(1.-i))*side
+			var r = .0117-i*.0005
+			rod(hand,Vector3(x,y,.031),Vector3(x*.88,y,-.015),r,glove)
+			oval(hand,Vector3(x*.88,y,-.015),Vector3.ONE*2.*r,glove)
+			rod(hand,Vector3(x*.88,y,-.015),Vector3(-.007*side,y,-.03),r,glove)
+			oval(hand,Vector3(-.007*side,y,-.03),Vector3.ONE*2.*r,glove)
+			rod(hand,Vector3(.009*side,y,.051),Vector3(.047*side,y,.041),.00062,thread)
+		oval(hand,Vector3(-.006*side,.011,.029),Vector3(.033,.077,.034),glove).rotation.z = .56*side
+		oval(hand,Vector3(-.021*side,.035,.021),Vector3(.028,.052,.03),glove).rotation.x = -.61
+		var sleeve = oval(self,Vector3.ZERO,Vector3.ONE,textile)
+		var cuff = oval(self,Vector3.ZERO,Vector3.ONE,trim)
+		arms.append([side,hand,sleeve,cuff])
+
+func sync_hands(driver):
+	for entry in arms:
+		var hand = entry[1]
+		var sleeve = entry[2]
+		var cuff = entry[3]
+		hand.visible = driver.graphics.gloves and not driver.controls.active
+		sleeve.visible = hand.visible
+		cuff.visible = hand.visible
+		if not hand.visible: continue
+		var wrist = to_local(hand.to_global(Vector3(.041*entry[0],-.077,.07)))
+		var elbow = Vector3(SEAT+.24*entry[0],.78,-.13+driver.distance_back)
+		var v = elbow-wrist
+		sleeve.position = wrist+v*.49
+		sleeve.quaternion = Quaternion(Vector3.UP,v.normalized())
+		sleeve.scale = Vector3(.126,v.length()*1.32,.128)
+		cuff.position = wrist+v*.023
+		cuff.quaternion = sleeve.quaternion
+		cuff.scale = Vector3(.098,.086,.102)

@@ -33,7 +33,10 @@ func advance(dt,d):
 	breeze += dt*storm*(3.28+1.6*sin(age*.94))
 	d.flakes.material.set_shader_parameter("gust",breeze)
 	d.flakes.multimesh.visible_instance_count = roundi(lerpf(0.,5500.,amount/.35) if amount<=.35 else lerpf(5500.,13800.,minf(1.,(amount-.35)/.65)))
-	d.cabin.screen.snowfall = amount
+	d.cabin.screen.snowfall = 0. if d.highway and d.road.freeway.tunnel(d.s) else amount
 	d.env.fog_density = (.0078 if d.env.volumetric_fog_enabled else .011)*density
 	d.env.volumetric_fog_density = .0049*density
+	if d.highway:
+		d.env.fog_density *= .56
+		d.env.volumetric_fog_density *= .46
 	d.moon.light_energy = lerpf(.155,.06,smoothstep(.35,2.45,density))
