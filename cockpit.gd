@@ -96,15 +96,19 @@ func steering():
 		var arm = Node3D.new()
 		wheel.add_child(arm)
 		arm.rotation_degrees.z = side*8
-		oval(arm,Vector3(side*0.124,0,-0.004),Vector3(0.157,0.067,0.048),leather)
+		oval(arm,Vector3(side*0.124,0,-0.004),Vector3(0.147,0.067,0.048),leather)
 		box(arm,Vector3(side*0.123,0,0.017),Vector3(0.063,0.041,0.009),black)
 		for j in 3:
 			box(arm,Vector3(side*(0.104+0.019*j),0,0.023),Vector3(0.017,0.029,0.005),rubber)
 			box(arm,Vector3(side*(0.104+0.019*j),0.003,0.026),Vector3(0.006,0.001,0.001),orange)
 		oval(wheel,Vector3(side*.167,.062,0),Vector3(.048,.068,.04),leather)
-		var end = Vector3(SEAT+side*0.19,1.067,-0.677)
+		var end = Vector3(SEAT+side*0.19,1.034,-0.677)
 		rod(self,Vector3(SEAT,1.02,-0.7),end,0.009,rubber)
 		rod(self,end,end+Vector3(side*0.055,0.012,0),0.016,black)
+	for n in 72:
+		var theta = TAU*n/72
+		var point = Vector3(cos(theta)*.169,sin(theta)*.169,.0142)
+		box(wheel,point,Vector3(.0011,.005,.0008),trim,Vector3(0,0,rad_to_deg(theta)+26))
 	box(wheel,Vector3(0,-0.124,-0.01),Vector3(0.061,0.111,0.032),trim)
 	oval(wheel,Vector3.ZERO,Vector3(0.222,0.18,0.067),leather)
 	rim(wheel,Vector3(0,0,0.033),0.025,0.0016,silver)
@@ -119,12 +123,13 @@ func steering():
 		place(wheel,st.commit(),Vector3.ZERO,paint("3285cb" if i%2 else "eeeeee",0.3))
 
 func dashboard(driver):
-	box(self,Vector3(0,0.855,-0.99),Vector3(1.82,0.43,0.49),black)
-	oval(self,Vector3(0,1.045,-1.052),Vector3(2.4,0.146,0.60),leather)
-	oval(self,Vector3(SEAT,1.083,-1.022),Vector3(0.574,0.272,0.501),leather)
+	box(self,Vector3(0,0.876,-0.99),Vector3(1.82,0.43,0.49),black)
+	oval(self,Vector3(0,1.045,-1.052),Vector3(2.12,0.146,0.60),leather)
+	oval(self,Vector3(SEAT,1.083,-1.022),Vector3(0.53,0.256,0.522),leather)
 	box(self,Vector3(SEAT,1.082,-0.791),Vector3(0.443,0.171,0.068),black,Vector3(-12,0,0))
 	instruments = display_panel(driver,self,Vector3(SEAT,1.092,-0.748),Vector2(0.424,0.159),1)
 	for side in [-1,1]:
+		box(self,Vector3(SEAT+side*.211,1.085,-.743),Vector3(.017,.168,.017),rubber,Vector3(-12,0,0))
 		var bezel = rim(self,Vector3(SEAT+0.068*side,1.103,-0.745),0.059,0.0016,silver)
 		bezel.rotation_degrees.x = 78
 	for side in [-1,1]:
@@ -132,9 +137,9 @@ func dashboard(driver):
 		box(self,Vector3(side*0.555,0.963,-0.739),Vector3(0.72,0.004,0.025),silver)
 	var center = Node3D.new()
 	add_child(center)
-	center.position = Vector3(0.015,0.963,-0.677)
+	center.position = Vector3(0.015,0.963,-0.70)
 	center.rotation_degrees.y = -10
-	box(center,Vector3(0,0,-0.056),Vector3(0.288,0.331,0.148),trim,Vector3(-12,0,0))
+	box(center,Vector3(0,0,-0.056),Vector3(0.288,0.303,0.148),trim,Vector3(-12,0,0))
 	for side in [-1,1]:
 		box(center,Vector3(0.065*side,0.098,0.001),Vector3(0.119,0.062,0.016),black,Vector3(-12,0,0))
 		for j in 7:
@@ -165,16 +170,24 @@ func build(driver):
 	dashboard(driver)
 	steering()
 	box(self,Vector3(0,1.674,0.121),Vector3(1.75,0.125,1.32),black)
-	box(self,Vector3(0,1.625,-0.524),Vector3(1.64,0.08,0.082),leather)
+	box(self,Vector3(0,1.655,-0.524),Vector3(1.66,0.08,0.11),leather)
 	box(self,Vector3(0,0.982,-1.818),Vector3(1.76,0.13,1.41),paint("172337",0.27,0.55),Vector3(-5,0,0))
+	# Door caps, weather seals, exterior mirrors and corner air outlets.
 	for side in [-1,1]:
+		box(self,Vector3(.843*side,1.003,-1.03),Vector3(.186,.168,.534),rubber)
+		box(self,Vector3(.705*side,1.028,-.722),Vector3(.136,.071,.037),rubber)
+		for j in 6:
+			box(self,Vector3(.705*side,1.003+j*.009,-.701),Vector3(.123,.0025,.013),trim)
+		rod(self,Vector3(.85*side,1.069,-.79),Vector3(1.02*side,1.12,-.79),.028,rubber)
+		oval(self,Vector3(side*1.04,1.143,-.793),Vector3(.268,.159,.124),black)
+		oval(self,Vector3(side*1.04,1.145,-.773),Vector3(.241,.136,.105),paint("394861",.15))
 		var a = Vector3(side*0.86,1.007,-1.227)
 		var b = Vector3(side*0.746,1.654,-0.487)
 		rod(self,a,b,0.061,leather)
 		rod(self,a+Vector3(-side*.052,0,-.024),b+Vector3(-side*.052,0,-.024),0.021,black)
-		box(self,Vector3(side*.864,.716,-.35),Vector3(.127,.63,1.54),black)
-		box(self,Vector3(side*.843,1.021,-.35),Vector3(.116,.058,1.54),leather)
-		box(self,Vector3(side*.805,.913,-.35),Vector3(.055,.042,1.48),lacquer)
+		box(self,Vector3(side*.864,.716,-.35),Vector3(.157,.75,1.94),black)
+		box(self,Vector3(side*.843,1.021,-.35),Vector3(.167,.098,1.96),leather)
+		box(self,Vector3(side*.805,.913,-.35),Vector3(.064,.046,1.72),lacquer)
 		rod(self,Vector3(side*.855,1.035,-1.16),Vector3(side*.758,1.62,-.51),.019,rubber)
 		var base = Vector3(side*.39,1.121,-1.193)
 		rod(self,base-Vector3(.275,0,0),base+Vector3(.274,.021,-.016),.007,black)
@@ -184,7 +197,7 @@ func build(driver):
 	add_child(mirror)
 	mirror.position = Vector3(0,1.563,-.675)
 	mirror.rotation_degrees = Vector3(11,-13,0)
-	rod(self,Vector3(0,1.64,-.56),mirror.position,.016,black)
+	rod(self,Vector3(0,1.64,-.70),mirror.position+Vector3(0,0,-.013),.016,black)
 	box(mirror,Vector3.ZERO,Vector3(.264,.078,.031),rubber)
 	rear = SubViewport.new()
 	rear.size = Vector2i(448,128)
@@ -194,18 +207,22 @@ func build(driver):
 	rear.add_child(cam)
 	cam.fov = 22
 	cam.far = 102
-	cam.cull_mask = 1
+	cam.cull_mask = 5
 	var glass = surface(mirror,Vector3(0,0,.017),Vector2(.251,.064),rear.get_texture(),.67)
 	glass.mesh.flip_faces = true
 	glass.scale.x = -1
 	glass.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var side_glass = surface(self,Vector3(-1.04,1.145,-.718),Vector2(.192,.101),rear.get_texture(),.63,Vector3(0,22,0))
+	side_glass.mesh.flip_faces = true
+	side_glass.scale.x = -1
+	side_glass.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var bounce = OmniLight3D.new()
 	add_child(bounce)
-	bounce.position = Vector3(-.28,1.54,-.27)
+	bounce.position = Vector3(-.32,1.56,-.63)
 	bounce.light_color = Color("bdcfe5")
 	bounce.light_cull_mask = 2
 	bounce.omni_range = 1.8
-	bounce.light_energy = .43
+	bounce.light_energy = .23
 	var warm = OmniLight3D.new()
 	add_child(warm)
 	warm.position = Vector3(SEAT,1.10,-.681)

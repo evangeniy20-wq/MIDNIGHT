@@ -79,8 +79,8 @@ func tree(seed_value:int):
 	rng.seed = seed_value
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for wing in 7:
-		var a = TAU*wing/7.0
+	for wing in 8:
+		var a = TAU*wing/8.0
 		var axis = Vector3(cos(a),0,sin(a))
 		var across = axis.cross(Vector3.UP)
 		var cell = rng.randi_range(0,3)
@@ -91,15 +91,16 @@ func tree(seed_value:int):
 					var t = (y+(corner>>1))/10.0
 					var u = (col+corner%2)/3.0
 					var radius = u*reach
-					var branch = axis*radius+across*(sin(23*t+wing)*0.12+0.29*u*u)*radius
-					var lift = sin(wing*2.7)*0.25*t
+					var fold = 0.16*sin(t*24.0+wing)+0.09*cos(wing*1.7)
+					var branch = axis*radius+across*(fold+0.27*u*u)*radius
+					var lift = sin(wing*2.7)*0.12*t - 0.19*u*sin(t*27+wing)
 					var tx = 0.5+(-1 if wing%2 else 1)*u*0.49
 					st.set_uv(Vector2((cell+tx)*0.25,t))
-					st.set_normal((axis*(.4+u)+Vector3.UP*.8).normalized())
+					st.set_normal((axis*(.65+u)+Vector3.UP*.8).normalized())
 					st.add_vertex(branch+Vector3.UP*((1.0-t)*14.0+lift))
 	var mat = StandardMaterial3D.new()
 	mat.albedo_texture = preload("res://fir.webp")
-	mat.albedo_color = Color("b8c5d2")
+	mat.albedo_color = Color("a7b3c2")
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	mat.alpha_scissor_threshold = 0.48
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -192,6 +193,7 @@ func build(index:int):
 					st.add_vertex(rows[row][col])
 		var mesh = MeshInstance3D.new()
 		mesh.mesh = st.commit()
+		mesh.layers = 4
 		node.add_child(mesh)
 	for type in 3:
 		var batch = MultiMesh.new()
@@ -203,10 +205,11 @@ func build(index:int):
 			var side = 1 if i%2 else -1
 			var x = (6.0+pow(rng.randf(),1.55)*24)*side
 			if side>0 and abs(fposmod(s+400,800)-438)<16: continue
+			if side>0 and fposmod(s,800)<37 and x<15: continue
 			if side<0 and sin(s*TAU/1600)<-0.52: continue
 			var h = maxf(abs(x)-8,0)*(.23+.34*sin(s*TAU/800)*side)
 			var basis = Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(0.63,1.48))
-			transforms.append(Transform3D(basis,at(s)+right(s)*x+Vector3.UP*(h-0.35)))
+			transforms.append(Transform3D(basis,at(s)+right(s)*x+Vector3.UP*(h-0.17)))
 		batch.instance_count = transforms.size()
 		for i in transforms.size(): batch.set_instance_transform(i,transforms[i])
 		var group = MultiMeshInstance3D.new()

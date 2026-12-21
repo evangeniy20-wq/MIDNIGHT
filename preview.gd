@@ -10,7 +10,7 @@ func capture():
 	driver.parked = false
 	driver.set_physics_process(false)
 	driver.position_car()
-	for i in 12:
+	for i in 7:
 		await RenderingServer.frame_post_draw
 	var frame = root.get_texture().get_image()
 	if frame.is_empty():

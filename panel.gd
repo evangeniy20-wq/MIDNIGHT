@@ -66,4 +66,4 @@ func _draw():
 		text_at(p+Vector2(20,36),["Продолжить" if driver.s!=0 else "Начать поездку","Моя музыка","Выйти"][i],21,INK if i==0 else Color.WHITE)
 	text_at(Vector2(98,h-122),"WASD    Ехать      •      C    Автопилот      •      L    Фары      •      R    На дорогу",16)
 	text_at(Vector2(98,h-89),"O    Треки      •      M    Пауза      •      N    Дальше      •      − / +    Громкость",16)
-	text_at(Vector2(98,h-56),"Esc    Меню      •      F    Полный экран      •      ПКМ    Взгляд вперёд",16)
+	text_at(Vector2(98,h-56),"Esc    Меню      •      F    Полный экран      •      ПКМ    Взгляд вперёд      •      Колесо и PgUp / PgDn    Посадка",16)

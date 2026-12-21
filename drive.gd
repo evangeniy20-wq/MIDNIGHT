@@ -5,6 +5,7 @@ var cabin = preload("res://cockpit.gd").new()
 var car := Node3D.new()
 var camera := Camera3D.new()
 var lamps := []
+var pool := SpotLight3D.new()
 var stereo := AudioStreamPlayer.new()
 var motor := AudioStreamPlayer.new()
 var picker := FileDialog.new()
@@ -20,6 +21,8 @@ var cruise := false
 var high := false
 var parked := true
 var look := Vector2.ZERO
+var seat_height := 0.0
+var distance_back := 0.0
 var rpm := 790.0
 var flakes := CPUParticles3D.new()
 var phase := 0.0
@@ -49,9 +52,9 @@ func _ready():
 	env.sky.sky_material = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("6989b5")
-	env.ambient_light_energy = 0.19
+	env.ambient_light_energy = 0.138
 	env.fog_enabled = true
-	env.fog_density = 0.014
+	env.fog_density = 0.0105
 	env.fog_light_color = Color("263950")
 	env.fog_sky_affect = 0.25
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
@@ -61,7 +64,7 @@ func _ready():
 	env.ssao_radius = 0.45
 	env.ssao_intensity = 1.4
 	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.007
+	env.volumetric_fog_density = 0.0045
 	env.volumetric_fog_length = 65
 	env.volumetric_fog_albedo = Color("8495a8")
 	env.volumetric_fog_ambient_inject = 0.12
@@ -69,7 +72,7 @@ func _ready():
 	add_child(moon)
 	moon.rotation_degrees = Vector3(-38,53,0)
 	moon.light_color = Color("8ba7d9")
-	moon.light_energy = 0.06
+	moon.light_energy = 0.046
 	for side in [-1,1]:
 		var light = SpotLight3D.new()
 		car.add_child(light)
@@ -80,8 +83,17 @@ func _ready():
 		light.spot_attenuation = 0.52
 		light.spot_angle_attenuation = 1.65
 		light.shadow_enabled = true
-		light.light_cull_mask = 1
+		light.light_cull_mask = 5
 		lamps.append(light)
+	# A broad road-only bounce compensates for shallow headlamp incidence on powder.
+	car.add_child(pool)
+	pool.position = Vector3(0,3.8,-1.9)
+	pool.light_color = Color("fff0d6")
+	pool.light_cull_mask = 4
+	pool.spot_attenuation = 0.33
+	pool.spot_angle = 33
+	pool.spot_angle_attenuation = 1.65
+	pool.light_volumetric_fog_energy = 0
 	beams()
 	car.add_child(flakes)
 	flakes.position = Vector3(0,6,-14)
@@ -125,9 +137,12 @@ func _ready():
 	position_car()
 
 func beams():
+	pool.light_energy = 5.2 if high else 4.4
+	pool.rotation_degrees.x = -13 if high else -18
+	pool.spot_range = 68 if high else 38
 	for lamp in lamps:
 		lamp.spot_range = 104 if high else 56
-		lamp.light_energy = 10.5 if high else 6.7
+		lamp.light_energy = 8.6 if high else 5.6
 		lamp.rotation.x = deg_to_rad(-2.8 if high else -5.0)
 
 func load_list(files:PackedStringArray):
@@ -165,6 +180,8 @@ func _input(e):
 	if e is InputEventMouseMotion and not parked:
 		look = (look-e.relative*0.002).clamp(Vector2(-1.14,-0.54),Vector2(1.14,0.35))
 	if e is InputEventMouseButton and e.pressed:
+		if not parked and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			distance_back = clampf(distance_back + (-0.02 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 0.02),-0.065,0.16)
 		if e.button_index==MOUSE_BUTTON_RIGHT: look = Vector2.ZERO
 		if parked and e.button_index==MOUSE_BUTTON_LEFT:
 			var hit = hud.item_at(e.position)
@@ -175,6 +192,12 @@ func _input(e):
 	match e.physical_keycode:
 		KEY_ESCAPE: menu(not parked)
 		KEY_ENTER: menu(false)
+		KEY_PAGEUP: seat_height = minf(0.06,seat_height+0.012)
+		KEY_PAGEDOWN: seat_height = maxf(-0.06,seat_height-0.012)
+		KEY_HOME:
+			seat_height = 0.0
+			distance_back = 0.0
+			look = Vector2.ZERO
 		KEY_F:
 			var mode = DisplayServer.window_get_mode()
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -221,10 +244,10 @@ func drive(dt,gas,brake,hand,turn):
 	var drag = 0.003*speed*absf(speed)+maxf(absf(offset)-2.85,0)*speed
 	speed = clampf(speed+(acceleration-drag)*dt,-4.8,36)
 	if absf(speed)<0.1 and (hand or not (gas or brake or cruise)): speed = 0
-	steer = lerpf(steer,desired,1-exp(-dt*(6.0 if cruise else 7.5 if not turn else 4.65)))
-	var grip = (1.5 if hand else 3.4 if brake else 5.0 if cruise else 5.35)/maxf(1,speed*speed)
-	var curvature = steer*(0.25 if cruise else 0.178/(1+0.013*speed*speed))
-	spin = lerpf(spin,speed*clampf(curvature,-grip,grip),1-exp(-dt*(2.3 if hand else 6.0 if cruise else 7.6)))
+	steer = lerpf(steer,desired,1-exp(-dt*(6.0 if cruise else 7.5 if not turn else 4.1)))
+	var grip = (1.5 if hand else 3.4 if brake else 5.0 if cruise else 5.22)/maxf(1,speed*speed)
+	var curvature = steer*(0.25 if cruise else 0.174/(1+0.013*speed*speed))
+	spin = lerpf(spin,speed*clampf(curvature,-grip,grip),1-exp(-dt*(2.3 if hand else 6.0 if cruise else 6.7)))
 	yaw = clampf(yaw+(spin-k*speed)*dt,-0.8,0.8)
 	offset += speed*sin(yaw)*dt
 	s += speed*cos(yaw)*dt
@@ -243,8 +266,8 @@ func position_car():
 	var lean = clampf(spin*speed,-6,6)
 	camera.rotation = Vector3(look.y-0.055,look.x-spin*0.075,lean*0.003)
 	camera.position.x = -0.36-lean*0.004-0.095*sin(look.x)
-	camera.position.z = 0.095*(1.0-cos(look.x))
-	camera.position.y = 1.36+sin(s*1.72)*minf(0.003,absf(speed)*0.00025)
+	camera.position.z = distance_back+0.095*(1.0-cos(look.x))
+	camera.position.y = 1.36+seat_height+sin(s*1.72)*minf(0.003,absf(speed)*0.00025)
 
 func _physics_process(dt):
 	if parked: return
