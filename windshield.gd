@@ -9,7 +9,13 @@ var spots = MultiMesh.new()
 var flying = []
 var marks = []
 var amount = 0.0
+enum Mode { OFF, AUTO, ON }
+var mode = Mode.AUTO
 var timer = 0.0
+const PERIOD = 1.32
+var glass_material
+var cleared = 0.0
+var cycles = 0
 var mist = []
 var blades = []
 var rng = RandomNumberGenerator.new()
@@ -78,20 +84,31 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 uniform sampler2D instruments : source_color, filter_linear;
 uniform sampler2D grain : repeat_enable;
+uniform float swept = 0.;
+float blade(vec2 p,float x){
+	vec2 q = vec2(x-p.x,p.y+.369);
+	return (1.-smoothstep(.704,.735,length(q)))*smoothstep(.112,.14,length(q))*(1.-smoothstep(swept,swept+.016,atan(q.y,q.x)))*step(.001,q.y);
+}
 void fragment(){
 	vec2 uv = UV;
 	float edge = max(abs(uv.x-.5)*2., abs(uv.y-.5)*2.);
-	float frost = smoothstep(.85,1.04,edge+.046*texture(grain,uv*vec2(8.,4.)).r);
+	vec2 xy = (uv-.5)*vec2(1.64,-.805);
+	float wiped = max(blade(xy,-.056),blade(xy,.718));
+	float cloud = texture(grain,uv*vec2(7.5,4.)).r;
+	float frost = smoothstep(.82,1.06,edge+.085*cloud)*(1.-.84*wiped);
 	vec2 reflected = (uv-vec2(.28,.778))*vec2(3.55,-4.75)+vec2(.5)+VIEW.xy*.18;
 	float mask = (1.-smoothstep(.41,.5,abs(reflected.x-.5)))*(1.-smoothstep(.39,.5,abs(reflected.y-.5)));
 	vec3 glow = texture(instruments,reflected).rgb*mask;
 	float dust = texture(grain,uv*vec2(19.,9.)).r;
+	float bead = texture(grain,uv*vec2(131.,63.)).r*pow(cloud,3.)*(1.-wiped);
+	float fresnel = pow(1.-abs(dot(NORMAL,VIEW)),3.);
 	ALBEDO = vec3(.085,.135,.205)+glow*.55+frost*.25;
-	ALPHA = .012+.018*dust+.22*frost+.26*glow.r;
+	ALPHA = .012+.018*dust+.20*frost+.27*glow.r+.087*bead+.012*fresnel+.027*cloud*(1.-wiped);
 }
 """
 	var material = ShaderMaterial.new()
 	material.shader = shader
+	glass_material = material
 	material.set_shader_parameter("instruments",h.instruments.get_viewport().get_texture())
 	material.set_shader_parameter("grain",texture)
 	h.place(self,glass,CENTER,material,Vector3(rad_to_deg(ANGLE),0,0))
@@ -103,11 +120,25 @@ void fragment(){
 		var pivot = Node3D.new()
 		arm.add_child(pivot)
 		h.rod(pivot,Vector3.ZERO,Vector3(-.386,.027,.005),.006,h.rubber)
-		h.box(pivot,Vector3(-.438,.04,0),Vector3(.581,.017,.013),h.black)
+		h.box(pivot,Vector3(-.438,.04,0),Vector3(.581,.013,.01),h.black)
+		h.rod(pivot,Vector3(-.446,.04,.008),Vector3(-.626,.04,.002),.004,h.trim)
+		h.rod(pivot,Vector3(-.446,.04,.008),Vector3(-.249,.04,.002),.004,h.trim)
+		h.box(pivot,Vector3(-.422,.038,.007),Vector3(.048,.019,.016),h.rubber)
 		blades.append(pivot)
 
+func set_mode(value):
+	mode = value
+	wipe_delay = -1.0
+	if timer<=0 and mode==Mode.ON: wipe()
+
+func toggle():
+	set_mode(Mode.OFF if mode==Mode.ON else Mode.ON)
+
+func mode_name():
+	return ["Выкл.", "Авто", "Вкл."][mode]
+
 func wipe():
-	timer = .88
+	timer = PERIOD
 	wipe_delay = -1
 
 func launch(side,intensity):
@@ -141,18 +172,25 @@ func advance(dt,offset,speed):
 			hits += 1
 			if marks.size()<MAX_MARKS and rng.randf()<.34:
 				marks.append([f[3],f[4]*rng.randf_range(.65,1.52),rng.randf_range(1.8,4.2),rng.randf()*TAU])
-				if wipe_delay<0 and timer<=0: wipe_delay = .68
+				if mode==Mode.AUTO and wipe_delay<0 and timer<=0: wipe_delay = .68
 			flying.remove_at(i)
 	loose.visible_instance_count = flying.size()
 	for i in flying.size():
 		var f = flying[i]
 		loose.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3(f[4],f[4]*1.4+.004,1)),f[0]))
 		loose.set_instance_color(i,Color(.78,.85,.94,.65))
-	if wipe_delay>=0:
+	if mode==Mode.AUTO and timer<=0 and wipe_delay<0 and marks.size()>8: wipe_delay = .68
+	if mode==Mode.AUTO and wipe_delay>=0:
 		wipe_delay -= dt
 		if wipe_delay<=0: wipe()
-	timer = maxf(0,timer-dt)
-	var angle = 1.37*pow(maxf(0,sin(timer/.88*PI)),1.44)
+	if timer>0:
+		timer -= dt
+		if timer<=0:
+			cycles += 1
+			timer = timer+PERIOD if mode==Mode.ON else 0.0
+	var angle = .685*(1.0-cos(TAU*timer/PERIOD))
+	cleared = maxf(angle,cleared-dt*.032)
+	glass_material.set_shader_parameter("swept",cleared)
 	for blade in blades: blade.rotation.z = -angle
 	for i in range(marks.size()-1,-1,-1):
 		var m = marks[i]

@@ -68,7 +68,7 @@ func build(cockpit):
 	cloth.normal_enabled = true
 	cloth.normal_texture = h.leather.normal_texture
 	cloth.uv1_scale = Vector3(3,3,3)
-	cloth.normal_scale = .36
+	cloth.normal_scale = 1.08
 	window = h.paint("627792",.17)
 	window.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	window.albedo_color = Color(.24,.31,.39,.075)
@@ -133,7 +133,7 @@ func build(cockpit):
 
 func side_camera(side):
 	var vp = SubViewport.new()
-	vp.size = Vector2i(264,144)
+	vp.size = Vector2i(448,244)
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(vp)
 	var cam = Camera3D.new()

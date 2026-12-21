@@ -10,7 +10,8 @@ var snow := StandardMaterial3D.new()
 var bark := StandardMaterial3D.new()
 var glow := StandardMaterial3D.new()
 var wood := StandardMaterial3D.new()
-var ground := StandardMaterial3D.new()
+var ground = ShaderMaterial.new()
+var snowbank = ShaderMaterial.new()
 var last := -999
 
 func _init():
@@ -38,34 +39,23 @@ func _init():
 	for i in 3:
 		firs.append(tree(172+i))
 		limbs.append(timber(183+i))
-	var noise = FastNoiseLite.new()
-	noise.frequency = 0.045
-	var img = Image.create(512,512,false,Image.FORMAT_RGB8)
-	var bumps = Image.create(512,512,false,Image.FORMAT_RF)
-	for y in 512:
-		for x in 512:
-			var u = abs(x/512.0*8-4+0.03*sin(y*TAU/512))
-			var track = exp(-pow((u-0.88)*5,2))
-			var c = 0.79+noise.get_noise_2d(x,y)*0.12+noise.get_noise_2d(x*9,y*9)*0.085-track*(0.14+0.068*sin(y*.7854+abs(x%16-8)*.49))
-			var rough = noise.get_noise_2d(x*4,y*4)*0.18 + noise.get_noise_2d(x*16,y*16)*0.13
-			var tread = 0.05*sin(y*1.4+abs(x%16-8)*0.45)*track
-			img.set_pixel(x,y,Color(c,c*1.03,c*1.065))
-			bumps.set_pixel(x,y,Color(0.55 + rough*(1-track*.45) - track*.3 + tread,0,0))
-	bumps.bump_map_to_normal_map(2.6)
-	bumps.generate_mipmaps()
-	ground.normal_enabled = true
-	ground.normal_texture = ImageTexture.create_from_image(bumps)
-	ground.normal_scale = 0.74
-	ground.roughness = 0.58
-	snow.normal_enabled = true
-	snow.normal_texture = ground.normal_texture
-	snow.normal_scale = 0.72
-	snow.roughness = 0.88
-	img.generate_mipmaps()
-	ground.albedo_texture = ImageTexture.create_from_image(img)
-	ground.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	ground.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for mat in [ground,snowbank]:
+		mat.shader = preload("res://powder.gdshader")
+		mat.set_shader_parameter("powder",preload("res://textures/powder.webp"))
+		mat.set_shader_parameter("grain",preload("res://textures/snow.webp"))
+		mat.set_shader_parameter("road",mat==ground)
 	snow.cull_mode = BaseMaterial3D.CULL_DISABLED
+	snow.normal_enabled = true
+	snow.normal_texture = preload("res://textures/snow.webp")
+	snow.normal_scale = .29
+	wood.albedo_texture = preload("res://textures/boards.webp")
+	wood.albedo_color = Color("dac5b1")
+	wood.uv1_triplanar = true
+	wood.uv1_scale = Vector3(.42,.42,.42)
+	bark.albedo_texture = preload("res://textures/trunk.webp")
+	bark.albedo_color = Color("aaa199")
+	bark.uv1_triplanar = true
+	for j in 3: firs.append(species(j))
 
 func at(s:float) -> Vector3:
 	var i = floori(s)
@@ -117,6 +107,40 @@ func tree(seed_value:int):
 	st.set_material(mat)
 	return st.commit()
 
+func species(kind):
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var height_m = [13.,16.,20.][kind]
+	var width = [6.8,7.1,8.][kind]
+	for j in 4:
+		var azimuth = j*PI/4
+		var axis = Vector3(cos(azimuth),0,sin(azimuth))
+		var lateral = axis.cross(Vector3.UP)
+		for y in 13:
+			for col in 6:
+				for k in [0,1,2,2,1,3]:
+					var u = (col+k%2)/6.0
+					var t = (y+(k>>1))/13.0
+					var radius = (u-.5)*width
+					var depth = radius*sin(j*9+t*16.)*.155
+					var p = axis*radius + lateral*depth
+					p.y = (1.-t)*height_m+.19*sin(17*j+8*u)*absf(radius)
+					st.set_uv(Vector2((kind+.005+.99*u)/3.0,t))
+					st.set_normal((axis*radius+Vector3.UP*2.7).normalized())
+					st.add_vertex(p)
+	var m = StandardMaterial3D.new()
+	m.albedo_texture = preload("res://textures/forest.webp")
+	m.albedo_color = Color("bccada") if kind!=0 else Color("939faf")
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = .41
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.backlight_enabled = true
+	m.backlight = Color("535965")
+	m.roughness = .86
+	st.set_material(m)
+	st.index()
+	return st.commit()
+
 func block(parent,pos,size,mat,tilt=0.0):
 	var mesh = BoxMesh.new()
 	mesh.size = size
@@ -157,7 +181,35 @@ func chalet(parent,s):
 	lamp.position = Vector3(0,2,4)
 	lamp.light_color = Color("ff9c54")
 	lamp.omni_range = 9
-	lamp.light_energy = 3
+	lamp.light_energy = 3.8
+	lamp.shadow_enabled = true
+	lamp.light_size = .32
+	for side in [-1,1]:
+		var sill_light = OmniLight3D.new()
+		house.add_child(sill_light)
+		sill_light.position = Vector3(3.96*side,1.69,1.2)
+		sill_light.light_color = Color("ff9641")
+		sill_light.omni_range = 6.8
+		sill_light.light_energy = 2.1
+		sill_light.light_volumetric_fog_energy = 1.8
+		for i in 2:
+			block(house,Vector3(side*3.67,1.7,(i*2-1)*1.5),Vector3(.1,1.36,.06),wood)
+		for j in 5:
+			block(house,Vector3(side*3.6,.15+j*.16,3.57),Vector3(.28,.155,1.16),wood)
+		block(house,Vector3(side*1.14,1.58,4.31),Vector3(.146,2.9,.146),wood)
+		block(house,Vector3(side*.75,2.91,3.98),Vector3(1.73,.19,2.22),bark,-side*.32)
+		block(house,Vector3(side*.75,3.065,3.98),Vector3(1.75,.155,2.28),snow,-side*.32)
+	for j in 3: block(house,Vector3(0,.27-j*.128,4.06+j*.41),Vector3(2.61,.19,1.64),wood)
+	for x in [-4.56,4.56]:
+		for i in 8:
+			var z = 2.8-i*1.4
+			block(house,Vector3(x,.66,z),Vector3(.16,1.65,.16),wood)
+			block(house,Vector3(x,1.515,z),Vector3(.19,.084,.19),snow)
+			if i:
+				for dy in [.66,1.18]:
+					block(house,Vector3(x,dy,z+.70),Vector3(.095,.135,1.42),wood)
+					block(house,Vector3(x,dy+.09,z+.70),Vector3(.129,.057,1.42),snow)
+
 
 # Near trees get a tapered trunk, individual limbs and rounded loads of snow.
 func branch(st,start,end,radius,tint,bulge):
@@ -303,7 +355,7 @@ func terrain(node,start):
 	for layer in 2:
 		data[Mesh.ARRAY_INDEX] = indices[layer]
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
-		mesh.surface_set_material(layer,ground if layer==0 else snow)
+		mesh.surface_set_material(layer,ground if layer==0 else snowbank)
 	var surface = MeshInstance3D.new()
 	surface.mesh = mesh
 	surface.layers = 4
@@ -326,24 +378,33 @@ func build(index:int):
 	var rng = RandomNumberGenerator.new()
 	rng.seed = posmod(index,500)+331
 	terrain(node,start)
-	for type in 3:
+	for type in 6:
 		var batch = MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.mesh = firs[type]
 		var transforms = []
 		var near = [[],[],[],[]]
-		for i in 38:
+		for i in [31,31,31,15,28,14][type]:
 			var s = start+rng.randf()*64
 			var side = 1 if i%2 else -1
 			var x = (6.0+pow(rng.randf(),1.55)*24)*side
+			if type>=3:
+				x = (7.2+rng.randf()*23)*side
+				if type==3 and i%3==0: x = side*rng.randf_range(5.35,7.0)
+				if type==4 and i%2: x = side*rng.randf_range(4.95,6.45)
 			if side>0 and abs(fposmod(s+400,800)-438)<16: continue
-			if side>0 and fposmod(s,800)<37 and x<15: continue
+			if side>0 and fposmod(s,800)<37 and x<15 and not (type==4 and i%2): continue
 			if side<0 and sin(s*TAU/1600)<-0.52: continue
 			var h = height(s,x)
-			var basis = Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(0.63,1.48))
+			var scale_y = rng.randf_range(.68,1.45)
+			if type==4 and i%2: scale_y = rng.randf_range(.077,.262)
+			if type==3 and i%3==0: scale_y *= .71
+			var radius = scale_y*rng.randf_range(.79,1.14)
+			var basis = Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3(radius,scale_y,radius))
+			basis = basis.rotated(Vector3.RIGHT,rng.randf_range(-.073,.073))
 			var tree_pose = Transform3D(basis,at(s)+right(s)*x+Vector3.UP*(h-.33))
 			transforms.append(tree_pose)
-			if absf(x)<9.8: near[floori((s-start)/16.0)%4].append(tree_pose)
+			if type<3 and absf(x)<9.8: near[floori((s-start)/16.0)%4].append(tree_pose)
 		batch.instance_count = transforms.size()
 		for i in transforms.size(): batch.set_instance_transform(i,transforms[i])
 		var group = MultiMeshInstance3D.new()

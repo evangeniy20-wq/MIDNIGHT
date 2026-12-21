@@ -93,6 +93,7 @@ func steering():
 	column.rotation_degrees.x = -20
 	column.add_child(wheel)
 	rim(wheel,Vector3.ZERO,0.181,0.0185,leather)
+	rim(wheel,Vector3(0,0,.012),.168,.00085,rubber)
 	rim(wheel,Vector3(0,0,0.012),0.17,0.0014,trim)
 	for side in [-1,1]:
 		var arm = Node3D.new()
@@ -137,6 +138,16 @@ func dashboard(driver):
 	for side in [-1,1]:
 		box(self,Vector3(side*0.555,0.989,-0.739),Vector3(0.72,0.045,0.024),lacquer)
 		box(self,Vector3(side*0.555,0.963,-0.739),Vector3(0.72,0.004,0.025),silver)
+	# Recess the gauge pack under a rolled leather shroud.
+	for i in 36:
+		var a = PI*i/36
+		var b = PI*(i+1)/36
+		var p = Vector3(SEAT+.224*cos(a),1.133+.078*sin(a),-.754)
+		var q = Vector3(SEAT+.224*cos(b),1.133+.078*sin(b),-.754)
+		rod(self,p,q,.008,leather)
+		rod(self,p+Vector3(0,-.006,.002),q+Vector3(0,-.006,.002),.0014,trim)
+	for j in 60:
+		box(self,Vector3(.159+j*.0102,1.073,-.809),Vector3(.006,.001,.002),trim)
 	var center = Node3D.new()
 	add_child(center)
 	center.position = Vector3(0.015,0.963,-0.70)
@@ -150,6 +161,12 @@ func dashboard(driver):
 		rod(center,Vector3(side*0.118,0.016,0.01),Vector3(side*0.118,0.016,0.044),0.014,rubber)
 		rim(center,Vector3(side*0.118,0.016,0.043),0.013,0.001,silver)
 	radio = display_panel(driver,center,Vector3(0,0.015,0.027),Vector2(0.19,0.034),2)
+	box(center,Vector3(0,.055,.014),Vector3(.183,.005,.009),black)
+	for side in [-1,1]:
+		box(center,Vector3(side*.138,.034,.014),Vector3(.0015,.15,.0015),silver,Vector3(-12,0,0))
+		box(center,Vector3(.065*side,.059,.013),Vector3(.112,.0015,.007),silver)
+		for j in 14:
+			box(center,Vector3(.065*side-.054+j*.0083,.1,-.002),Vector3(.001,.054,.009),black)
 	for j in 8:
 		box(center,Vector3(-.105+j*.03,-.034,.035),Vector3(.028,.018,.009),black)
 		box(center,Vector3(-.105+j*.03,-.034,.041),Vector3(.006,.001,.001),orange)
@@ -161,14 +178,22 @@ func build(driver):
 	orange.emission_enabled = true
 	orange.emission = Color("ff620a")
 	orange.emission_energy_multiplier = 0.8
-	var grain = NoiseTexture2D.new()
-	grain.noise = FastNoiseLite.new()
-	grain.noise.frequency = 0.37
-	grain.as_normal_map = true
 	leather.normal_enabled = true
-	leather.normal_texture = grain
-	leather.normal_scale = 0.28
-	leather.uv1_scale = Vector3(4,4,4)
+	leather.normal_texture = preload("res://textures/hide.webp")
+	leather.normal_scale = 1.24
+	leather.roughness = .49
+	leather.uv1_triplanar = true
+	leather.uv1_scale = Vector3(3.2,3.2,3.2)
+	leather.clearcoat_enabled = true
+	leather.clearcoat = .14
+	leather.clearcoat_roughness = .62
+	lacquer.albedo_texture = preload("res://textures/walnut.webp")
+	lacquer.uv1_triplanar = true
+	lacquer.uv1_scale = Vector3(1.,4.5,1.)
+	lacquer.albedo_color = Color("a96243")
+	lacquer.clearcoat_enabled = true
+	lacquer.clearcoat = .64
+	lacquer.clearcoat_roughness = .24
 	dashboard(driver)
 	add_child(inside)
 	inside.build(self)
@@ -177,7 +202,14 @@ func build(driver):
 	steering()
 	box(self,Vector3(0,1.667,-.502),Vector3(1.75,0.122,.13),black)
 	box(self,Vector3(0,1.655,-0.524),Vector3(1.66,0.08,0.11),rubber)
-	box(self,Vector3(0,0.982,-1.818),Vector3(1.76,0.13,1.41),paint("172337",0.27,0.55),Vector3(-5,0,0))
+	var hood = paint("172337",.19,.67)
+	hood.clearcoat_enabled = true
+	hood.clearcoat = .74
+	hood.clearcoat_roughness = .19
+	box(self,Vector3(0,0.982,-1.818),Vector3(1.76,0.13,1.41),hood,Vector3(-5,0,0))
+	for side in [-1,1]:
+		oval(self,Vector3(side*.58,1.029,-1.779),Vector3(.34,.078,1.38),hood).rotation_degrees.x = -5
+		rod(self,Vector3(.697*side,1.096,-1.24),Vector3(.61*side,.99,-2.46),.004,rubber)
 	# Door caps, weather seals, exterior mirrors and corner air outlets.
 	for side in [-1,1]:
 		box(self,Vector3(.843*side,1.003,-1.03),Vector3(.186,.168,.534),rubber)
@@ -203,7 +235,7 @@ func build(driver):
 	rod(self,Vector3(0,1.694,-.70),mirror.position+Vector3(0,0,-.013),.016,black)
 	box(mirror,Vector3.ZERO,Vector3(.264,.078,.031),rubber)
 	rear = SubViewport.new()
-	rear.size = Vector2i(448,128)
+	rear.size = Vector2i(832,224)
 	rear.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(rear)
 	var cam = Camera3D.new()
@@ -239,20 +271,20 @@ func build(driver):
 	bounce.light_color = Color("bdcfe5")
 	bounce.light_cull_mask = 2
 	bounce.omni_range = 1.8
-	bounce.light_energy = .23
+	bounce.light_energy = .34
 	var warm = OmniLight3D.new()
 	add_child(warm)
 	warm.position = Vector3(SEAT,1.10,-.681)
 	warm.light_color = Color("ff6923")
 	warm.light_cull_mask = 2
 	warm.omni_range = .37
-	warm.light_energy = .09
+	warm.light_energy = .18
 
 func sync(driver):
 	inside.sync(driver)
 	wheel.rotation.z = -driver.steer*1.52
 	instruments.queue_redraw()
-	if Engine.get_process_frames()%3==0:
+	if Engine.get_process_frames()%2==0:
 		radio.queue_redraw()
 		var cam = rear.get_camera_3d()
 		if cam:

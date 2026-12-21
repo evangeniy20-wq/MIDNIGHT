@@ -1,0 +1,27 @@
+shader_type sky;
+uniform sampler2D clouds : repeat_enable,filter_linear_mipmap;
+uniform vec3 luna = vec3(-0.15,0.31,0.94);
+float hash(vec2 p) {
+	vec3 q = fract(vec3(p.xyx)*.1031);
+	q += dot(q,q.yzx+33.33);
+	return fract((q.x+q.y)*q.z);
+}
+void sky(){
+	vec3 dir=EYEDIR;
+	float y=max(.001,dir.y);
+	vec3 sky=mix(vec3(.021,.036,.067),vec3(.0014,.0034,.011),smoothstep(.0,.68,y));
+	vec2 uv=dir.xz/(y+.15)*.29;
+	float w=texture(clouds,uv).r*.74+texture(clouds,uv*2.53).r*.26;
+	float mist=smoothstep(.32,.68,w);
+	vec3 moon=normalize(luna);
+	float d=length(dir-moon);
+	vec2 star=vec2(atan(dir.x,dir.z),asin(clamp(dir.y,-1.,1.)))*128.;
+	float s = smoothstep(.984,1.,hash(floor(star)))*(1.-smoothstep(.03,.16,length(fract(star)-.5)));
+	sky += vec3(.27,.34,.45)*s*(1.-mist)*smoothstep(.02,.23,y);
+	sky += vec3(.022,.035,.057)*mist;
+	sky += vec3(.58,.75,1.)*(.018/(.042+d*d*9.)+smoothstep(.0,.003,.020-d)*3.2)*(1.-mist*.77);
+	float m=atan(dir.x,dir.z);
+	float peaks=.065+.03*sin(m*12.)+.014*sin(m*25.)+.048*texture(clouds,vec2(m*1.7,.45)).r;
+	sky=mix(vec3(.008,.015,.03),sky,smoothstep(peaks-.002,peaks+.001,dir.y));
+	COLOR=sky;
+}

@@ -28,6 +28,10 @@ var flakes := CPUParticles3D.new()
 var phase := 0.0
 var status := ""
 var volume := 0.65
+var settings_open = false
+var heavy_snow = false
+var cabin_lamp = false
+var roof_light = OmniLight3D.new()
 
 func _ready():
 	add_child(road)
@@ -36,42 +40,70 @@ func _ready():
 	camera.position = Vector3(-0.36,1.36,0)
 	car.add_child(cabin)
 	cabin.build(self)
+	car.add_child(roof_light)
+	roof_light.position = Vector3(.02,1.53,-.25)
+	roof_light.light_cull_mask = 2
+	roof_light.light_volumetric_fog_energy = 0
+	roof_light.light_color = Color("ffc897")
+	roof_light.omni_range = 2.45
+	roof_light.light_energy = .83
+	roof_light.visible = false
+	var settings = ConfigFile.new()
+	if settings.load("user://midnight.cfg")==OK:
+		cabin.screen.set_mode(clampi(int(settings.get_value("car","wipers",1)),0,2))
 	camera.fov = 63
 	camera.far = 375
+	get_viewport().msaa_3d = Viewport.MSAA_4X
+	get_viewport().use_debanding = true
+	get_viewport().positional_shadow_atlas_size = 4096
 	var world = WorldEnvironment.new()
 	var env = Environment.new()
 	world.environment = env
 	add_child(world)
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
-	var sky = ProceduralSkyMaterial.new()
-	sky.sky_top_color = Color("020716")
-	sky.sky_horizon_color = Color("1c2f4d")
-	sky.ground_horizon_color = Color("1c2f4d")
-	sky.sun_angle_max = 0.0
+	var sky = ShaderMaterial.new()
+	sky.shader = preload("res://winter.gdshader")
+	var clouds = NoiseTexture2D.new()
+	clouds.seamless = true
+	clouds.width = 1024
+	clouds.height = 1024
+	clouds.noise = FastNoiseLite.new()
+	clouds.noise.frequency = .011
+	clouds.noise.fractal_octaves = 6
+	sky.set_shader_parameter("clouds",clouds)
 	env.sky.sky_material = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("6989b5")
-	env.ambient_light_energy = 0.138
+	env.ambient_light_energy = 0.095
 	env.fog_enabled = true
-	env.fog_density = 0.0105
-	env.fog_light_color = Color("263950")
+	env.fog_density = 0.0092
+	env.fog_light_color = Color("1c2c45")
 	env.fog_sky_affect = 0.25
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
-	env.glow_intensity = 0.53
+	env.glow_intensity = 0.69
+	env.glow_bloom = 0.025
+	env.glow_hdr_threshold = .71
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.035
+	env.adjustment_saturation = .87
+	env.ssil_enabled = true
+	env.ssil_radius = 1.7
+	env.ssil_intensity = 1.25
 	env.ssr_enabled = true
-	env.ssr_max_steps = 48
+	env.ssr_max_steps = 96
 	env.ssao_enabled = true
 	env.ssao_radius = 0.45
 	env.ssao_intensity = 1.4
 	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.0045
-	env.volumetric_fog_length = 65
+	env.volumetric_fog_density = 0.0058
+	env.volumetric_fog_length = 89
 	env.volumetric_fog_albedo = Color("8495a8")
 	env.volumetric_fog_ambient_inject = 0.12
 	var mirror_env = env.duplicate()
 	mirror_env.ssr_enabled = false
+	mirror_env.ssil_enabled = false
 	mirror_env.ssao_enabled = false
 	mirror_env.volumetric_fog_enabled = false
 	mirror_env.glow_enabled = false
@@ -84,7 +116,7 @@ func _ready():
 	moon.light_color = Color("8ba7d9")
 	moon.light_energy = 0.076
 	moon.shadow_enabled = true
-	moon.directional_shadow_max_distance = 83
+	moon.directional_shadow_max_distance = 118
 	moon.directional_shadow_blend_splits = true
 	moon.shadow_blur = 1.65
 	moon.light_angular_distance = 0.38
@@ -95,9 +127,9 @@ func _ready():
 		light.position = Vector3(side*0.68,0.82,-1.45)
 		light.rotation_degrees = Vector3(-5,-side*7,0)
 		light.light_color = Color("ffe6c8")
-		light.spot_angle = 35
+		light.spot_angle = 37
 		light.spot_attenuation = 0.52
-		light.spot_angle_attenuation = 1.65
+		light.spot_angle_attenuation = .98
 		light.shadow_enabled = true
 		light.shadow_blur = 1.42
 		light.shadow_normal_bias = 0.38
@@ -112,12 +144,12 @@ func _ready():
 	pool.light_cull_mask = 4
 	pool.spot_attenuation = 0.33
 	pool.spot_angle = 39
-	pool.spot_angle_attenuation = 0.85
+	pool.spot_angle_attenuation = 0.66
 	pool.light_volumetric_fog_energy = 0
 	beams()
 	car.add_child(flakes)
 	flakes.position = Vector3(0,6,-27)
-	flakes.amount = 1400
+	flakes.amount = 2850
 	flakes.lifetime = 5.5
 	flakes.preprocess = 5.5
 	flakes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
@@ -128,14 +160,26 @@ func _ready():
 	flakes.initial_velocity_min = 0.65
 	flakes.initial_velocity_max = 1.4
 	flakes.local_coords = true
+	flakes.scale_amount_min = .32
+	flakes.scale_amount_max = 1.23
+	flakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var flake = QuadMesh.new()
-	flake.size = Vector2(0.018,0.025)
+	flake.size = Vector2(0.024,0.028)
 	var material = StandardMaterial3D.new()
 	material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
 	material.distance_fade_min_distance = 1.9
 	material.distance_fade_max_distance = 3.2
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.albedo_color = Color("a6b6c4")
+	var flake_image = Image.create(32,32,false,Image.FORMAT_RGBA8)
+	for y in 32:
+		for x in 32:
+			var r = Vector2(x-15.5,y-15.5).length()/16.0
+			flake_image.set_pixel(x,y,Color(1,1,1,1.-smoothstep(.15,1.,r)))
+	material.albedo_texture = ImageTexture.create_from_image(flake_image)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color("baccdf")
+	material.emission_enabled = true
+	material.emission = Color("394356")
 	flake.material = material
 	flakes.mesh = flake
 	add_child(stereo)
@@ -160,12 +204,12 @@ func _ready():
 	position_car()
 
 func beams():
-	pool.light_energy = 1.82 if high else 1.26
+	pool.light_energy = 1.65 if high else 1.12
 	pool.rotation_degrees.x = -13 if high else -18
 	pool.spot_range = 68 if high else 38
 	for lamp in lamps:
 		lamp.spot_range = 104 if high else 56
-		lamp.light_energy = 7.6 if high else 4.65
+		lamp.light_energy = 8.6 if high else 5.3
 		lamp.rotation.x = deg_to_rad(-2.8 if high else -5.0)
 
 func load_list(files:PackedStringArray):
@@ -193,10 +237,48 @@ func next_song():
 	status = "Формат не поддерживается"
 
 func menu(value):
+	settings_open = false
 	parked = value
 	if not parked and not motor.playing: motor.play()
 	look = Vector2.ZERO
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if value else Input.MOUSE_MODE_CAPTURED
+
+func save_wipers():
+	var config = ConfigFile.new()
+	config.set_value("car","wipers",cabin.screen.mode)
+	config.save("user://midnight.cfg")
+
+func menu_action(hit):
+	match hit:
+		0: menu(false)
+		1: picker.popup_centered_ratio(.72)
+		2: settings_open = true
+		3: get_tree().quit()
+		4: settings_open = false
+		5:
+			cabin.screen.set_mode((cabin.screen.mode+1)%3)
+			save_wipers()
+		6:
+			high = not high
+			beams()
+		7:
+			cruise = not cruise
+		8:
+			cabin_lamp = not cabin_lamp
+			roof_light.visible = cabin_lamp
+		9:
+			heavy_snow = not heavy_snow
+			flakes.amount = 6400 if heavy_snow else 2850
+		10:
+			if tracks.is_empty(): picker.popup_centered_ratio(.72)
+			else: stereo.stream_paused = not stereo.stream_paused
+		11: next_song()
+		12,13:
+			volume = clampf(volume+(.05 if hit==13 else -.05),0,1)
+			stereo.volume_db = linear_to_db(volume)
+		14:
+			var mode = DisplayServer.window_get_mode()
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 func _input(e):
 	if picker.visible: return
@@ -208,12 +290,12 @@ func _input(e):
 		if e.button_index==MOUSE_BUTTON_RIGHT: look = Vector2.ZERO
 		if parked and e.button_index==MOUSE_BUTTON_LEFT:
 			var hit = hud.item_at(e.position)
-			if hit==0: menu(false)
-			if hit==1: picker.popup_centered_ratio(0.72)
-			if hit==2: get_tree().quit()
+			menu_action(hit)
 	if not (e is InputEventKey and e.pressed and not e.echo): return
 	match e.physical_keycode:
-		KEY_ESCAPE: menu(not parked)
+		KEY_ESCAPE:
+			if settings_open: settings_open = false
+			else: menu(not parked)
 		KEY_ENTER: menu(false)
 		KEY_PAGEUP: seat_height = minf(0.06,seat_height+0.012)
 		KEY_PAGEDOWN: seat_height = maxf(-0.06,seat_height-0.012)
@@ -232,7 +314,9 @@ func _input(e):
 		KEY_EQUAL, KEY_MINUS:
 			volume = clampf(volume+(0.05 if e.physical_keycode==KEY_EQUAL else -0.05),0,1)
 			stereo.volume_db = linear_to_db(volume)
-		KEY_I: cabin.screen.wipe()
+		KEY_I:
+			cabin.screen.toggle()
+			save_wipers()
 		KEY_L:
 			high = not high
 			beams()

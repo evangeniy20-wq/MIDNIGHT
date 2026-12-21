@@ -23,10 +23,43 @@ func dial(center,value,cap,divisions,unit):
 	draw_line(center-needle*9,center+needle*69,Color("ff5217"),3,true)
 	draw_circle(center,7,RIM)
 
+func area(i):
+	var y = size.y*.49
+	if i<4: return Rect2(95,y+i*66,372,56)
+	if i==4: return Rect2(95,99,150,44)
+	if i<11: return Rect2(95,226+(i-5)*65,513,60)
+	if i==11: return Rect2(95,616,513,60)
+	if i==14: return Rect2(95,746,513,60)
+	return Rect2(464+(i-12)*75,681,69,60)
+
 func item_at(point):
-	for i in 3:
-		if Rect2(95,size.y*0.45+i*66,340,56).has_point(point): return i
+	for i in (range(4,15) if driver.settings_open else range(4)):
+		if area(i).has_point(point): return i
 	return -1
+
+func action_row(index,title,value,hot):
+	var r = area(index)
+	if hot==index: draw_rect(r,Color("263544"))
+	draw_line(r.end-Vector2(r.size.x,0),r.end,Color("303a44"))
+	text_at(r.position+Vector2(12,39),title,21)
+	var font = ThemeDB.fallback_font
+	text_at(r.position+Vector2(498-font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x,39),value,20,AMBER)
+
+func _settings(hot):
+	text_at(Vector2(102,131),"‹   Назад",21,AMBER if hot==4 else Color.WHITE)
+	text_at(Vector2(98,201),"В салоне",43)
+	action_row(5,"Дворники",driver.cabin.screen.mode_name(),hot)
+	action_row(6,"Свет фар","Дальний" if driver.high else "Ближний",hot)
+	action_row(7,"Автопилот","Вкл." if driver.cruise else "Выкл.",hot)
+	action_row(8,"Подсветка салона","Вкл." if driver.cabin_lamp else "Выкл.",hot)
+	action_row(9,"Снегопад","Густой" if driver.heavy_snow else "Лёгкий",hot)
+	action_row(10,"Музыка",("Выбрать" if driver.tracks.is_empty() else "Играть" if driver.stereo.stream_paused else "Пауза"),hot)
+	action_row(11,"Следующий трек","›",hot)
+	text_at(Vector2(107,720),"Громкость      %d%%" % roundi(driver.volume*100),21)
+	for i in [12,13]:
+		draw_rect(area(i),Color("35435a") if i==hot else Color("1b2939"))
+		text_at(area(i).get_center()+Vector2(0,8),"−" if i==12 else "+",26,AMBER,true)
+	action_row(14,"Режим экрана","В окно" if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else "На весь экран",hot)
 
 func _draw():
 	var w = size.x
@@ -48,6 +81,7 @@ func _draw():
 		text_at(Vector2(-97,41),"%03d" % roundi(absf(driver.speed)*3.6),21,AMBER,true)
 		text_at(Vector2(97,41),gear,18,AMBER,true)
 		text_at(Vector2(226,43),"%05.2f km" % (fposmod(driver.s,32000)/1000),14,AMBER,true)
+		if driver.cabin.screen.mode==2: text_at(Vector2(0,-86),"WIPER",12,AMBER,true)
 		if driver.high: text_at(Vector2(0,-55),"≡D",19,Color.SKY_BLUE,true)
 		return
 	if kind==2:
@@ -56,16 +90,18 @@ func _draw():
 		text_at(Vector2(480,138),"AUX      %02d%%        −12°C" % roundi(driver.volume*100),38,AMBER,true)
 		return
 	if not driver.parked: return
-	for i in 120:
-		draw_rect(Rect2(8*i,0,8,h),Color(0.01,0.03,0.07,0.92*(1-pow(i/120.0,1.8))))
-	text_at(Vector2(98,h*.19),"M I D N I G H T    /    0 3",18,AMBER)
-	text_at(Vector2(88,h*.32),"ПОЛНОЧЬ",90)
-	text_at(Vector2(98,h*.38),"Зимний перевал     /     32 км     /     BMW E39",19,Color("becada"))
+	for i in 155:
+		draw_rect(Rect2(8*i,0,8,h),Color(0.012,0.026,0.05,0.95*(1-pow(i/155.0,2.4))))
 	var active = item_at(get_local_mouse_position())
-	for i in 3:
-		var p = Vector2(95,h*.45+i*66)
-		draw_rect(Rect2(p,Vector2(340,56)),AMBER if i==0 else Color("27384a") if active==i else Color("101a28"))
-		text_at(p+Vector2(20,36),["Продолжить" if driver.s!=0 else "Начать поездку","Моя музыка","Выйти"][i],21,INK if i==0 else Color.WHITE)
-	text_at(Vector2(98,h-122),"WASD    Ехать      •      C    Автопилот      •      L    Фары      •      R    На дорогу",16)
-	text_at(Vector2(98,h-89),"O    Треки      •      M    Пауза      •      N    Дальше      •      − / +    Громкость",16)
-	text_at(Vector2(98,h-56),"Esc    Меню      •      F    Полный экран      •      ПКМ    Взгляд вперёд      •      Колесо и PgUp / PgDn    Посадка      •      B    Назад      •      I    Дворники",16)
+	if driver.settings_open:
+		_settings(active)
+		return
+	text_at(Vector2(98,h*.24),"M I D N I G H T    /    0 4",18,AMBER)
+	text_at(Vector2(88,h*.37),"ПОЛНОЧЬ",90)
+	text_at(Vector2(98,h*.43),"Зимний перевал     /     32 км     /     BMW E39",19,Color("becada"))
+	for i in 4:
+		var r = area(i)
+		draw_rect(r,AMBER if i==0 else Color("27384a") if active==i else Color("101a28"))
+		text_at(r.position+Vector2(20,36),["Продолжить" if driver.s!=0 else "Начать поездку","Моя музыка","В салоне","Выйти"][i],21,INK if i==0 else Color.WHITE)
+		if i<3: text_at(r.end-Vector2(42,19),"›",29,INK if i==0 else AMBER)
+	text_at(Vector2(98,h-75),"WASD    Ехать      •      C    Автопилот      •      Esc    Меню",17,Color("b8c2cd"))

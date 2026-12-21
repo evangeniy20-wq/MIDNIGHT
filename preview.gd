@@ -21,17 +21,13 @@ func capture():
 	driver.set_physics_process(false)
 	driver.position_car()
 	await shot("COCKPIT",5)
-	driver.camera.rotation = Vector3(-.24,PI,0)
-	driver.camera.position = Vector3(0,1.395,-.08)
-	await shot("REAR",2)
-	driver.look = Vector2(-.52,-1.18)
+	driver.speed = 14
+	driver.s = 86
 	driver.position_car()
-	await shot("FLOOR",2)
-	driver.look = Vector2.ZERO
-	driver.speed = 15
-	driver.offset = -3.64
-	driver.s = 107
-	driver.position_car()
-	for i in 34: driver.cabin.screen.advance(1.0/60,driver.offset,driver.speed)
-	await shot("SPRAY",3)
+	driver.cabin.screen.set_mode(2)
+	for i in 102: driver.cabin.screen.advance(1.0/60,0,14)
+	await shot("WIPER",2)
+	driver.menu(true)
+	driver.settings_open = true
+	await shot("MENU",2)
 	quit()
