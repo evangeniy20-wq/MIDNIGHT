@@ -431,47 +431,41 @@ func sync(driver,refresh=false):
 
 var arms = []
 func build_hands():
-	var glove = Finish.surface("hide","514841",Vector3.ONE*6.,1.15,.59,.048)
-	var textile = Finish.surface("weave","2c3039",Vector3.ONE*2.,1.28,.83,0.)
-	var thread = paint("aa8a6e",.69)
-	for side in [-1,1]:
-		var hand = Node3D.new()
-		wheel.add_child(hand)
-		hand.position = Vector3(.175*side,.045,0)
-		hand.rotation.z = .25*side
-		# Palm cupped around rim. Individual phalanges wrap behind the leather.
-		oval(hand,Vector3(.026*side,-.014,.026),Vector3(.078,.106,.056),glove)
-		oval(hand,Vector3(.036*side,-.056,.054),Vector3(.081,.094,.069),glove).rotation.x = -.52
-		for i in 4:
-			var y = .036-.021*i
-			var x = (.033-.003*absf(1.-i))*side
-			var r = .0117-i*.0005
-			rod(hand,Vector3(x,y,.031),Vector3(x*.88,y,-.015),r,glove)
-			oval(hand,Vector3(x*.88,y,-.015),Vector3.ONE*2.*r,glove)
-			rod(hand,Vector3(x*.88,y,-.015),Vector3(-.007*side,y,-.03),r,glove)
-			oval(hand,Vector3(-.007*side,y,-.03),Vector3.ONE*2.*r,glove)
-			rod(hand,Vector3(.009*side,y,.051),Vector3(.047*side,y,.041),.00062,thread)
-		oval(hand,Vector3(-.006*side,.011,.029),Vector3(.033,.077,.034),glove).rotation.z = .56*side
-		oval(hand,Vector3(-.021*side,.035,.021),Vector3(.028,.052,.03),glove).rotation.x = -.61
-		var sleeve = oval(self,Vector3.ZERO,Vector3.ONE,textile)
-		var cuff = oval(self,Vector3.ZERO,Vector3.ONE,trim)
-		arms.append([side,hand,sleeve,cuff])
+	var generator = preload("res://grip.gd").new()
+	var hands = generator.build()
+	var sleeve_mesh = generator.sleeve()
+	var fabric = ShaderMaterial.new()
+	fabric.shader = preload("res://jacket.gdshader")
+	fabric.set_shader_parameter("threads",preload("res://textures/weave_diff.webp"))
+	fabric.set_shader_parameter("fibres",preload("res://textures/weave_nor_gl.webp"))
+	for j in 2:
+		var side = 2*j-1
+		var shader = ShaderMaterial.new()
+		shader.shader = preload("res://hand.gdshader")
+		shader.set_shader_parameter("hide",preload("res://textures/hide_nor_gl.webp"))
+		shader.set_shader_parameter("pores",preload("res://textures/hide_rough.webp"))
+		shader.set_shader_parameter("side",float(side))
+		var theta = .414*side
+		var hand = place(wheel,hands[j],Vector3(.181*side,0,0).rotated(Vector3.BACK,theta),shader)
+		hand.rotation.z = theta
+		var sleeve = place(self,sleeve_mesh,Vector3.ZERO,fabric)
+		arms.append([side,hand,sleeve])
 
 func sync_hands(driver):
 	for entry in arms:
+		var side = entry[0]
 		var hand = entry[1]
 		var sleeve = entry[2]
-		var cuff = entry[3]
-		hand.visible = driver.graphics.gloves and not driver.controls.active
+		hand.visible = driver.graphics.hands!=0 and not driver.controls.active
 		sleeve.visible = hand.visible
-		cuff.visible = hand.visible
 		if not hand.visible: continue
-		var wrist = to_local(hand.to_global(Vector3(.041*entry[0],-.077,.07)))
-		var elbow = Vector3(SEAT+.24*entry[0],.78,-.13+driver.distance_back)
+		# The contact patch stays fixed on the rim. Flex only the wrist end.
+		var elbow = Vector3(SEAT+.244*side,.788+driver.seat_height,-.106+driver.distance_back)
+		var anchor = Vector3(.029*side,-.055,.111)
+		var forearm = hand.to_local(to_global(elbow))
+		var delta = ((forearm-Vector3(.029*side,-.015,.046)).normalized()*.078-Vector3(0,-.04,.065)).limit_length(.042)
+		hand.material_override.set_shader_parameter("bend",delta)
+		hand.material_override.set_shader_parameter("leather",driver.graphics.hands==2)
+		var wrist = to_local(hand.to_global(anchor+delta))
 		var v = elbow-wrist
-		sleeve.position = wrist+v*.49
-		sleeve.quaternion = Quaternion(Vector3.UP,v.normalized())
-		sleeve.scale = Vector3(.126,v.length()*1.32,.128)
-		cuff.position = wrist+v*.023
-		cuff.quaternion = sleeve.quaternion
-		cuff.scale = Vector3(.098,.086,.102)
+		sleeve.transform = Transform3D(Basis(Quaternion(Vector3.BACK,v.normalized())).scaled_local(Vector3(1.,1.,v.length())),wrist)

@@ -22,27 +22,27 @@ func capture():
 	driver.select_route(true)
 	driver.cabin.sync(driver,true)
 	await shot("HIGHWAY",4)
-	driver.speed = 27.
-	driver.cruise = true
+	driver.speed = 21.
 	driver.s = 1195.
+	driver.graphics.hands = 2
+	driver.steer = -.24
+	driver.look.y = -.13
 	driver.position_car()
 	driver.traffic.reset(driver)
 	driver.update_lights(1.)
 	driver.cabin.sync(driver,true)
 	await shot("TUNNEL",3)
-	driver.weather.choose(7,driver)
-	for i in 180:
-		driver.weather.advance(.016,driver)
-		driver.cabin.screen.advance(.016,0.,driver.speed)
-	driver.s = 118.
+	driver.graphics.hands = 1
+	driver.steer = .36
+	driver.look.y = -.37
 	driver.position_car()
-	driver.traffic.reset(driver)
-	driver.look.x = -.45
-	driver.position_car()
-	driver.update_lights(1.)
+	driver.camera.fov = 49
 	driver.cabin.sync(driver,true)
-	await shot("SERVICE",3)
-	driver.menu(true)
-	driver.menu_action(46)
-	await shot("ROUTES",2)
+	await shot("HANDS",2)
+	driver.select_route(false)
+	driver.camera.fov = 63
+	driver.look.y = -.074
+	driver.position_car()
+	driver.cabin.sync(driver,true)
+	await shot("FOREST",3)
 	quit()

@@ -1,12 +1,37 @@
 shader_type spatial;
+uniform sampler2D pattern : repeat_enable,filter_linear_mipmap_anisotropic;
 varying vec3 local;
-void vertex(){local=VERTEX;}
+varying float seed;
+void vertex(){
+	local=VERTEX;
+	seed=fract(dot(MODEL_MATRIX[3].xz,vec2(.0468,.1472)));
+}
+float hash(vec2 p){
+	vec3 q=fract(p.xyx*vec3(.1031,.1021,.0973));
+	q+=dot(q,q.yzx+33.33);
+	return fract((q.x+q.y)*q.z);
+}
 void fragment(){
-	vec2 p=vec2(local.x+local.z,local.y)/vec2(2.4,3.1);
+	vec2 wall=vec2(local.x+local.z,local.y);
+	vec2 p=wall/vec2(2.62+seed*.57,3.11);
 	vec2 cell=floor(p);
-	float seed=fract(sin(dot(cell,vec2(12.345,89.41)))*7345.);
-	vec2 window=abs(fract(p)-.5);
-	float lit=(1.-smoothstep(.24,.31,window.x))*(1.-smoothstep(.18,.24,window.y));
-	ALBEDO=vec3(.043,.056,.076);
-	EMISSION=mix(vec3(.24,.36,.53),vec3(.94,.49,.21),step(.15,seed))*lit*(1.-step(.29,seed));
+	float room=hash(cell+floor(seed*313.));
+	vec2 uv=fract(p)-.5;
+	vec2 edge=abs(uv);
+	float aa=clamp(length(fwidth(p))*.28,.004,.09);
+	float frame=max(edge.x*.89,edge.y);
+	float glass=1.-smoothstep(.242-aa,.242+aa,frame);
+	float mullion=smoothstep(.013,.017+aa,abs(uv.x+.072));
+	float floorband=smoothstep(.337,.389,edge.y);
+	float join=smoothstep(.472,.5,max(edge.x,edge.y));
+	float light=1.-smoothstep(.24,.256,room);
+	float curtain=smoothstep(-.25,.25,uv.x*sign(fract(room*44.)-.5));
+	float blind=.78+.22*sin(uv.y*52.);
+	vec3 shade=mix(vec3(.33,.52,.79),vec3(1.,.51,.204),step(.082,room));
+	float stain=texture(pattern,wall*vec2(.135,.021)).r;
+	vec3 base=mix(vec3(.053,.068,.084),vec3(.17,.14,.12),seed)*(.56+.67*stain);
+	base*=1.-.29*join-.32*floorband;
+	ALBEDO=mix(base,vec3(.009,.021,.036),glass);
+	ROUGHNESS=.79-.56*glass;
+	EMISSION=shade*light*glass*mullion*(.34+.67*curtain)*blind;
 }

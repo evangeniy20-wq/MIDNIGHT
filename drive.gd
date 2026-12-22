@@ -345,7 +345,7 @@ func menu_action(hit):
 			graphics.limit = graphics.limit+10 if graphics.limit<160 else 60
 			save_wipers()
 		51:
-			graphics.gloves = not graphics.gloves
+			graphics.hands = (graphics.hands+1)%3
 			save_wipers()
 		15: graphics_open = true
 		42: controls.activate("dimmer",1 if controls.dimmer<4 else -3)

@@ -1,19 +1,20 @@
 extends RefCounted
 
+const Finish = preload("res://finishes.gd")
 const LENGTH = 61440
 const PLACES = ["Северск", "Озёрный", "Высокий бор", "Новый мост", "Сосновка", "Заречье"]
 var route = PackedVector3Array()
 var asphalt = ShaderMaterial.new()
 var city = ShaderMaterial.new()
-var steel = material("79828e",.38,.66)
-var concrete = material("4a505b")
-var dark = material("252832")
+var steel = Finish.roadside(1,"79828e")
+var concrete = Finish.roadside(0,"656972")
+var dark = Finish.roadside(4,"303641")
 var white = material("e4f0ff",.3,.0,1.46)
 var sodium = material("ffba69",.27,.0,3.8)
 var red = material("ff391a",.3,.0,1.8)
-var blue = material("074377",.65,.0,.58)
+var blue = Finish.roadside(2,"074377")
 var cyan = material("39cccc",.25,.0,2.)
-var cafe = material("ffac56",.3,.0,1.5)
+var cafe = Finish.roadside(3,"ffac56")
 var batches = {}
 var cube = BoxMesh.new()
 
@@ -39,9 +40,11 @@ func prepare():
 	var length = curve.get_baked_length()
 	for i in LENGTH: route.append(curve.sample_baked(i*length/LENGTH)*LENGTH/length)
 	asphalt.shader = preload("res://asphalt.gdshader")
+	asphalt.set_shader_parameter("pattern",Finish.detail())
 	asphalt.set_shader_parameter("grain",preload("res://textures/snow.webp"))
 	asphalt.set_shader_parameter("patches",preload("res://textures/powder.webp"))
 	city.shader = preload("res://city.gdshader")
+	city.set_shader_parameter("pattern",Finish.detail())
 
 func tunnel(s):
 	var k = posmod(floori(s/64.),96)
@@ -147,7 +150,10 @@ func service(node,t):
 		lamp(node,t,Vector3(17,5.25,z),"c3f6ff",2.,12)
 	box(t,32,3.35,0,8,5.,34,dark)
 	box(t,32,5.85,0,9,.31,35,white)
-	for j in 11: box(t,27.93,3.,j*3-15,.18,2.4,2.64,cafe)
+	for j in 11:
+		box(t,27.93,3.,j*3-15,.18,2.4,2.64,cafe)
+		box(t,27.8,3.54,j*3-15,.095,.074,2.74,dark)
+		box(t,27.8,3.,j*3-15,.1,2.4,.091,dark)
 	box(t,12.3,4.,24,.24,8,.35,steel)
 	box(t,12.3,7.,24,4.,2.,.25,blue)
 	sign_text(node,t,Vector3(12.3,7.,24.14),"АЗС   24",.012)
@@ -174,7 +180,12 @@ func build(road,node,index):
 	for j in 8:
 		var t = frame(road,start+4+j*8)
 		for side in [-1,1]:
-			box(t,side*8.63,.69,0,.14,.31,8.04,steel)
+			box(t,side*8.63,.69,0,.107,.323,8.04,steel)
+			for height in [.60,.78]:
+				box(t,side*8.565,height,0,.064,.071,8.045,steel)
+			for z in [-3.,-1.,1.,3.]:
+				box(t,side*8.563,.69,z,.031,.047,.046,dark)
+				box(t,side*8.72,.38,z,.14,.86,.084,steel)
 			box(t,side*8.63,.895,0,.16,.055,8.04,road.snow)
 			box(t,side*8.65,.38,0,.13,.8,.19,steel)
 			box(t,side*8.52,.68,0,.085,.12,.19,red if side>0 else white)

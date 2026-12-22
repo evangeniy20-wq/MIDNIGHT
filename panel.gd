@@ -81,7 +81,7 @@ func _routes(hot):
 		text_at(r.position+Vector2(490,51),"●" if selected else "›",23,AMBER)
 	action_row(49,"Трафик на трассе",driver.traffic.LEVELS[driver.graphics.traffic],hot)
 	action_row(50,"Скорость круиза",str(driver.graphics.limit)+" км/ч",hot)
-	action_row(51,"Руки на руле","Вкл." if driver.graphics.gloves else "Выкл.",hot)
+	action_row(51,"Руки на руле",["Скрыты","Без перчаток","Кожаные перчатки"][driver.graphics.hands],hot)
 	text_at(Vector2(102,655),"Смена маршрута начнёт новую поездку.",18,Color("bdcbd9"))
 	text_at(Vector2(102,697),"T    Трафик      •      V    Спорт      •      Z    Навигация",17,AMBER)
 	text_at(Vector2(102,729),"C    Автопилот      •      <   >    Скорость круиза",17,AMBER)
@@ -222,7 +222,7 @@ func _draw():
 	if driver.settings_open:
 		_settings(active)
 		return
-	text_at(Vector2(98,h*.174),"M I D N I G H T    /    0 8",18,AMBER)
+	text_at(Vector2(98,h*.174),"M I D N I G H T    /    0 9",18,AMBER)
 	text_at(Vector2(88,h*.292),"ПОЛНОЧЬ",90)
 	text_at(Vector2(98,h*.36),"Ночная трасса     /     61,4 км     /     BMW E39" if driver.highway else "Зимний перевал     /     32 км     /     BMW E39",19,Color("becada"))
 	for i in MAIN:

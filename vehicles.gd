@@ -1,13 +1,14 @@
 extends RefCounted
 
 # Models share a handful of surfaces per variant, including inset windows and running lights.
+const Finish = preload("res://finishes.gd")
 const PAINT = ["a8b7c8","313947","913325","e4e6e2","596471","193957","b49978","333a3f"]
 var trim = finish("181a21",.43)
-var rubber = finish("0c0d10",.86)
-var alloy = finish("9ea6ad",.26,.65)
-var glass = finish("0e1a24",.12,.47)
+var rubber = Finish.vehicle(2,"17181a")
+var alloy = Finish.vehicle(4,"9ea6ad")
+var glass = Finish.vehicle(1,"0e1a24")
 var head = finish("ddedff",.23,0.,5.)
-var tail = finish("ff1606",.28,0.,3.7)
+var tail = Finish.vehicle(5,"ff1606")
 var amber = finish("ff7a0a",.33,0.,3.)
 var plate = finish("dcded7",.45,0.,.20)
 var templates = {}
@@ -84,11 +85,7 @@ func shell(profiles,m):
 func body(kind,hue):
 	var key = kind*10+hue
 	if templates.has(key): return templates[key]
-	var paint = finish(PAINT[hue],.31,.32)
-	paint.albedo_color = paint.albedo_color.darkened(.19)
-	paint.clearcoat_enabled = true
-	paint.clearcoat = .39
-	paint.clearcoat_roughness = .34
+	var paint = Finish.vehicle(0,PAINT[hue])
 	var heavy = kind>=2
 	var bus = kind==3
 	var l = [2.33,2.44,6.,5.4][kind]
@@ -127,13 +124,24 @@ func body(kind,hue):
 			for j in [-.31,.88]: box(.939*side,.924,j,.039,.036,.189,alloy)
 			box(side*.51,.301,l,.172,.074,.1,trim)
 			if suv: box(side*.59,h+.061,.69,.067,.07,1.95,alloy)
-		for z in [-1.43,1.46]: axle(z,.969,.371 if suv else .333)
+		for z in [-1.43,1.46]:
+			axle(z,.969,.371 if suv else .333)
+			for side in [-1,1]:
+				for i in 7:
+					var spin = Basis(Vector3.RIGHT,TAU*i/7.)
+					var center = Vector3(side*.996,.371 if suv else .333,z)
+					part(alloy).append_from(cube,0,Transform3D(spin.scaled_local(Vector3(.026,.13,.033)),center+spin.y*.096))
+		# Recess the licence plate into a shadowed panel, with a chrome trim strip.
+		box(0,.60,l+.011,.666,.232,.053,trim)
+		box(0,.737,l+.042,.704,.019,.042,alloy)
+		box(0,.80,l+.041,1.45,.012,.015,trim)
+		box(0,h-.135,end-.094,.38,.034,.034,tail)
 	else:
 		var height = 3.38 if bus else 3.86
 		box(0,.69,0,2.36,.71,2*l-.14,trim)
 		box(0,1.95,-l+1.23,2.42,2.88,2.4,paint)
 		box(0,2.43,-l+.016,2.28,1.21,.067,glass)
-		box(0,2.29,1.23,2.464,height-1.04,2*l-2.46,paint if bus else finish("909ba8",.45,.16))
+		box(0,2.29,1.23,2.464,height-1.04,2*l-2.46,paint if bus else Finish.vehicle(3,"909ba8"))
 		box(0,.65,l-.02,2.46,.74,.08,paint)
 		for side in [-1,1]:
 			box(side*1.21,2.44,-l+1.,.05,1.18,1.65,glass)
@@ -232,7 +240,7 @@ func create(kind,hue):
 	beam.rotation_degrees.x = -6
 	beam.light_color = Color("d9e8ff")
 	beam.light_energy = 1.65
-	beam.light_specular = .11
+	beam.light_specular = .035
 	beam.light_cull_mask = 13
 	beam.spot_angle = 33.
 	beam.spot_range = 32

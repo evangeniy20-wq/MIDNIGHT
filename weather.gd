@@ -19,6 +19,7 @@ func choose(i,d):
 
 func select(i,d):
 	mode = i
+	d.road.freeway.asphalt.set_shader_parameter("rain",1. if mode==7 else 0.)
 	d.flakes.material.set_shader_parameter("rain",mode==7)
 	d.cabin.screen.rain = mode==7
 	d.heavy_snow = mode in [1,2]

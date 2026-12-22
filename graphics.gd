@@ -27,7 +27,7 @@ var saved = true
 var traffic = 2
 var highway = true
 var limit = 110
-var gloves = true
+var hands = 1
 var rate = 1
 var dimmer = 2
 
@@ -35,7 +35,7 @@ func restore(config):
 	traffic = clampi(int(config.get_value("drive","traffic",2)),0,3)
 	highway = bool(config.get_value("drive","highway",true))
 	limit = clampi(int(config.get_value("drive","limit",110)),60,160)
-	gloves = bool(config.get_value("drive","gloves",true))
+	hands = clampi(int(config.get_value("drive","hands",int(bool(config.get_value("drive","gloves",true))))),0,2)
 	dimmer = clampi(int(config.get_value("car","dimmer",2)),1,4)
 	rate = clampi(int(config.get_value("car","rate",1)),0,2)
 	for i in KEYS.size():
@@ -47,7 +47,7 @@ func save(wipers):
 	config.set_value("drive","traffic",traffic)
 	config.set_value("drive","highway",highway)
 	config.set_value("drive","limit",limit)
-	config.set_value("drive","gloves",gloves)
+	config.set_value("drive","hands",hands)
 	config.set_value("car","wipers",wipers)
 	config.set_value("car","rate",rate)
 	config.set_value("car","dimmer",dimmer)
