@@ -29,11 +29,17 @@ func capture():
 	driver.look.y = -.13
 	driver.position_car()
 	driver.traffic.reset(driver)
+	# A short following distance exposes road spray, glass and rear-light details.
+	for car in driver.traffic.cars:
+		if car.lane==3 and car.s>driver.s:
+			car.s=driver.s+12.
+			break
+	driver.traffic.sync(driver)
 	driver.update_lights(1.)
 	driver.cabin.sync(driver,true)
 	await shot("TUNNEL",3)
 	driver.graphics.hands = 1
-	driver.steer = .36
+	driver.steer = .41
 	driver.look.y = -.37
 	driver.position_car()
 	driver.camera.fov = 49

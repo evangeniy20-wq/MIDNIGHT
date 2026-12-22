@@ -434,6 +434,7 @@ func build_hands():
 	var generator = preload("res://grip.gd").new()
 	var hands = generator.build()
 	var sleeve_mesh = generator.sleeve()
+	var upper_mesh = generator.sleeve(true)
 	var fabric = ShaderMaterial.new()
 	fabric.shader = preload("res://jacket.gdshader")
 	fabric.set_shader_parameter("threads",preload("res://textures/weave_diff.webp"))
@@ -449,7 +450,24 @@ func build_hands():
 		var hand = place(wheel,hands[j],Vector3(.181*side,0,0).rotated(Vector3.BACK,theta),shader)
 		hand.rotation.z = theta
 		var sleeve = place(self,sleeve_mesh,Vector3.ZERO,fabric)
-		arms.append([side,hand,sleeve])
+		var upper = place(self,upper_mesh,Vector3.ZERO,fabric)
+		arms.append([side,hand,sleeve,upper])
+
+func segment(start,stop):
+	var v = stop-start
+	return Transform3D(Basis(Quaternion(Vector3.BACK,v.normalized())).scaled_local(Vector3(1.,1.,v.length())),start)
+
+func solve_arm(wrist,shoulder,side):
+	# A 28 cm forearm and a 33 cm upper arm. Roll the shoulder forward
+	# on distant reaches instead of stretching the sleeve with steering.
+	var toward = shoulder-wrist
+	var length_m = minf(.607,toward.length())
+	var axis = toward.normalized()
+	var along = (.28*.28-.33*.33+length_m*length_m)/(2.*length_m)
+	var out = Vector3(.38*side,-1.,-.12).slide(axis).normalized()
+	var elbow = wrist+axis*along+out*sqrt(maxf(.0,.28*.28-along*along))
+	return [elbow,wrist+axis*length_m]
+
 
 func sync_hands(driver):
 	for entry in arms:
@@ -457,15 +475,21 @@ func sync_hands(driver):
 		var hand = entry[1]
 		var sleeve = entry[2]
 		hand.visible = driver.graphics.hands!=0 and not driver.controls.active
+		var upper = entry[3]
+		upper.visible = hand.visible
 		sleeve.visible = hand.visible
 		if not hand.visible: continue
 		# The contact patch stays fixed on the rim. Flex only the wrist end.
-		var elbow = Vector3(SEAT+.244*side,.788+driver.seat_height,-.106+driver.distance_back)
+		var shoulder = Vector3(SEAT+.205*side,1.123+driver.seat_height,.012+driver.distance_back)
 		var anchor = Vector3(.029*side,-.055,.111)
-		var forearm = hand.to_local(to_global(elbow))
+		# Compose the transforms in cabin space for accuracy far from world origin.
+		var mount = wheel.get_parent().transform*wheel.transform*hand.transform
+		var provisional = solve_arm(mount*anchor,shoulder,side)
+		var forearm = mount.affine_inverse()*provisional[0]
 		var delta = ((forearm-Vector3(.029*side,-.015,.046)).normalized()*.078-Vector3(0,-.04,.065)).limit_length(.042)
 		hand.material_override.set_shader_parameter("bend",delta)
 		hand.material_override.set_shader_parameter("leather",driver.graphics.hands==2)
-		var wrist = to_local(hand.to_global(anchor+delta))
-		var v = elbow-wrist
-		sleeve.transform = Transform3D(Basis(Quaternion(Vector3.BACK,v.normalized())).scaled_local(Vector3(1.,1.,v.length())),wrist)
+		var wrist = mount*(anchor+delta)
+		var pose = solve_arm(wrist,shoulder,side)
+		sleeve.transform = segment(wrist,pose[0])
+		upper.transform = segment(pose[0],pose[1])

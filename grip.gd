@@ -127,13 +127,15 @@ func assemble(points,normals,faces):
 	return mesh
 
 # Sleeve running from wrist to elbow. The cuff and folds have real relief.
-func sleeve():
+func sleeve(upper=false):
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rings = [[-.068,.038],[-.05,.043],[.024,.043],[.032,.048],[.042,.05],[.059,.047],[.071,.055]]
+	if upper:
+		rings = [[-.18,.002],[-.155,.034],[-.11,.055],[-.06,.067],[.021,.069],[.05,.068],[.073,.067]]
 	for i in 52:
 		var t = i/51.
-		rings.append([.082+.995*t,.056+.013*t])
+		rings.append([.082+.995*t,(.069+.012*t if upper else .056+.013*t)])
 	for i in rings.size():
 		var t = rings[i][0]
 		for j in 49:
@@ -141,7 +143,7 @@ func sleeve():
 			var ridge = sin(t*63.+1.53*sin(angle*2.+t*9.))
 			var fold = ridge*.0042+sin(t*102.+2.5*cos(angle+t*6.))*.0021
 			var r = rings[i][1]+(fold if i>5 else .00065*cos(22.*angle))
-			st.set_uv(Vector2(j/48.,t))
+			st.set_uv(Vector2(j/48.,t+.5 if upper else t))
 			st.add_vertex(Vector3(cos(angle)*r,sin(angle)*r*.94,t))
 			if i>0 and j>0:
 				var k = i*49+j
