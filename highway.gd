@@ -41,8 +41,7 @@ func prepare():
 	for i in LENGTH: route.append(curve.sample_baked(i*length/LENGTH)*LENGTH/length)
 	asphalt.shader = preload("res://asphalt.gdshader")
 	asphalt.set_shader_parameter("pattern",Finish.detail())
-	asphalt.set_shader_parameter("grain",preload("res://textures/snow.webp"))
-	asphalt.set_shader_parameter("patches",preload("res://textures/powder.webp"))
+	Finish.PBR.bind_maps(asphalt,Finish.PBR.ASPHALT)
 	city.shader = preload("res://city.gdshader")
 	city.set_shader_parameter("pattern",Finish.detail())
 
@@ -92,6 +91,7 @@ func paving(road,node,start,bridge):
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_material(asphalt)
+	st.set_color(Color.BLACK if tunnel(start) else Color.WHITE)
 	for i in 32:
 		for j in [0,2,1,1,2,3]:
 			var s = start+2*(i+(j>>1))

@@ -28,7 +28,7 @@ func _init():
 	for i in 2:
 		var reflect = ShaderMaterial.new()
 		reflect.shader = preload("res://reflection.gdshader")
-		reflect.set_shader_parameter("grain",preload("res://textures/snow.webp"))
+		reflect.set_shader_parameter("grain",Finish.PBR.ASPHALT[1])
 		reflect.set_shader_parameter("rear",i==1)
 		var plane = PlaneMesh.new()
 		plane.size = Vector2(1.63,7.8)

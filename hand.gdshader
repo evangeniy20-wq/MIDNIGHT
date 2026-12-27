@@ -1,9 +1,12 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
+#define NORMAL_ONLY
+#include "res://pbr.gdshaderinc"
 uniform float side = 1.;
 uniform bool leather = false;
 uniform vec3 bend = vec3(0.);
+uniform sampler2D leather_diffuse : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D hide : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D pores : repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec3 mm;
@@ -26,8 +29,10 @@ void fragment(){
 	vec3 n=normalize(surface_dir);
 	vec2 uv=vec2(p.x-.54*p.z,p.y+.32*p.z);
 	float aa=clamp(length(fwidth(uv))*.34,.2,3.);
-	vec2 fine = texture(hide,uv*.015).rg-.5;
-	float grain = texture(pores,uv*.019).r;
+	vec2 leather_uv=uv*.007;
+	vec2 fine = texture(hide,leather ? leather_uv : uv*.015).rg-.5;
+	float grain = texture(pores,leather ? leather_uv : uv*.019).r;
+	vec3 bumped=mapped_normal(NORMAL,VERTEX,uv,fine*(leather ? .97 : .12));
 	float variation = texture(pores,uv*.0043).r;
 	float knuckles=exp(-pow(abs(p.z-14.)*.05,2.))*smoothstep(24.,38.,p.x);
 	float thumb=1.-smoothstep(-15.,-.2,p.x);
@@ -43,10 +48,10 @@ void fragment(){
 		float hole=length(fract(uv*.223)-.5);
 		float holes=(1.-smoothstep(.1,.26,hole))*smoothstep(18.,31.,p.x)*(1.-smoothstep(1.,2.,aa));
 		vec3 dye=mix(vec3(.042,.027,.02),vec3(.118,.071,.043),smoothstep(6.,46.,p.x));
-		ALBEDO=dye*(.46+grain*1.75)*(1.-.62*holes-.25*wrinkles)+vec3(.19,.109,.063)*stitches;
-		ROUGHNESS=.48+.13*grain+.2*holes;
+		float pebble=dot(texture(leather_diffuse,leather_uv).rgb,vec3(.4,.5,.1));
+		ALBEDO=dye*clamp(.72+pebble*12.,.43,2.4)*(1.-.62*holes-.25*wrinkles)+vec3(.19,.109,.063)*stitches;
+		ROUGHNESS=clamp(.12+.61*grain+.2*holes,.24,.93);
 		SPECULAR=.46;
-		NORMAL=normalize(NORMAL+vec3(fine*.31,0.));
 	} else {
 		// Capillary colour around the joints, the thumb nail and the wrist crease.
 		float veins=line(p.x-28.+3.1*sin(p.z*.134)+.26*p.y,.95,aa+1.)*smoothstep(36.,63.,p.z);
@@ -61,8 +66,8 @@ void fragment(){
 		ROUGHNESS=.59+.073*grain-.23*nail;
 		SPECULAR=.28+.095*nail;
 		BACKLIGHT=vec3(.12,.029,.012);
-		NORMAL=normalize(NORMAL+vec3(fine*.12,0.));
 	}
+	NORMAL=bumped;
 	AO=1.-.63*hollow;
 	AO_LIGHT_AFFECT=.7;
 	// Slight reflected sky and instrument light on the upper edge of the fingers.

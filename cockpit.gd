@@ -10,6 +10,7 @@ var spill = OmniLight3D.new()
 var warm = OmniLight3D.new()
 var inside = preload("res://interior.gd").new()
 var screen = preload("res://windshield.gd").new()
+const PBR = preload("res://pbr.gd")
 const Finish = preload("res://cabin_materials.gd")
 var black = Finish.surface("vinyl","1e2125",Vector3.ONE*2.8,1.35,.67,0.)
 var trim = Finish.surface("vinyl","414446",Vector3.ONE*3.,1.15,.54,.04)
@@ -319,6 +320,8 @@ func build(driver):
 	orange.emission_enabled = true
 	orange.emission = Color("ff620a")
 	orange.emission_energy_multiplier = 0.8
+	PBR.mapped(silver,PBR.STEEL,.34)
+	silver.albedo_color = Color("e1e2e4")
 	add_child(inside)
 	inside.build(self)
 	dashboard(driver)
@@ -327,7 +330,8 @@ func build(driver):
 	steering(driver)
 	box(self,Vector3(0,1.667,-.502),Vector3(1.75,0.122,.13),wool)
 	box(self,Vector3(0,1.655,-0.524),Vector3(1.66,0.08,0.11),rubber)
-	var hood = paint("172337",.19,.67)
+	var hood = paint("20304a",.19,.67)
+	PBR.mapped(hood,PBR.PAINT,.52)
 	hood.clearcoat_enabled = true
 	hood.clearcoat = .74
 	hood.clearcoat_roughness = .19
@@ -437,12 +441,14 @@ func build_hands():
 	var upper_mesh = generator.sleeve(true)
 	var fabric = ShaderMaterial.new()
 	fabric.shader = preload("res://jacket.gdshader")
+	fabric.set_shader_parameter("rough_map",preload("res://textures/weave_rough.webp"))
 	fabric.set_shader_parameter("threads",preload("res://textures/weave_diff.webp"))
 	fabric.set_shader_parameter("fibres",preload("res://textures/weave_nor_gl.webp"))
 	for j in 2:
 		var side = 2*j-1
 		var shader = ShaderMaterial.new()
 		shader.shader = preload("res://hand.gdshader")
+		shader.set_shader_parameter("leather_diffuse",preload("res://textures/hide_diff.webp"))
 		shader.set_shader_parameter("hide",preload("res://textures/hide_nor_gl.webp"))
 		shader.set_shader_parameter("pores",preload("res://textures/hide_rough.webp"))
 		shader.set_shader_parameter("side",float(side))

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D pattern : repeat_enable,filter_linear_mipmap_anisotropic;
+#include "res://pbr.gdshaderinc"
 uniform int style;
 uniform vec3 tint : source_color;
 varying vec3 p;
@@ -76,9 +77,23 @@ void fragment(){
 		rough=.52+.31*run;
 		metal=.24;
 	}
+	float ao=1.;
+	if(style==0 || style==1 || style==4){
+		vec2 layer=q*(style==0 ? .55 : 1.65);
+		vec3 texel=texture(pbr_base,layer).rgb;
+		vec3 orm=texture(pbr_orm,layer).rgb;
+		vec2 micro=texture(pbr_normal,layer).rg*2.-1.;
+		ao=orm.r;
+		col*=mix(vec3(1.),texel*(style==0 ? 5.85 : 2.15),.79);
+		rough=mix(rough,orm.g,style==4 ? .35 : .72)-.077*drip;
+		metal=orm.b*(style==4 ? .35 : 1.-.33*drip);
+		bump+=micro*(style==0 ? .46 : .34);
+	}
+	AO=ao;
+	AO_LIGHT_AFFECT=.4;
+	NORMAL=mapped_normal(NORMAL,VERTEX,uv,bump*2.);
 	ALBEDO=col;
 	ROUGHNESS=clamp(rough,.15,.98);
 	METALLIC=metal;
-	NORMAL_MAP=vec3(.5+bump,1.);
 	EMISSION=emission;
 }

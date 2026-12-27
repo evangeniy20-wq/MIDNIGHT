@@ -223,7 +223,7 @@ func _draw():
 	if driver.settings_open:
 		_settings(active)
 		return
-	text_at(Vector2(98,h*.174),"M I D N I G H T    /    0 . 1 0",18,AMBER)
+	text_at(Vector2(98,h*.174),"M I D N I G H T    /    0 . 1 1",18,AMBER)
 	text_at(Vector2(88,h*.292),"ПОЛНОЧЬ",90)
 	text_at(Vector2(98,h*.36),"Ночная трасса     /     61,4 км     /     BMW E39" if driver.highway else "Зимний перевал     /     32 км     /     BMW E39",19,Color("becada"))
 	for i in MAIN:

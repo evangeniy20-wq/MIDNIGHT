@@ -149,4 +149,5 @@ func sleeve(upper=false):
 				var k = i*49+j
 				for n in [k-50,k-1,k-49,k-49,k-1,k]: st.add_index(n)
 	st.generate_normals()
+	st.generate_tangents()
 	return st.commit()

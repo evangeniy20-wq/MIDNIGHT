@@ -1,4 +1,5 @@
 extends Node3D
+const PBR = preload("res://pbr.gd")
 const LENGTH = 32000.0
 const STEP = 64
 var highway = false
@@ -35,9 +36,6 @@ func _init():
 	var length = curve.get_baked_length()
 	for i in 32000:
 		path.append(curve.sample_baked(i*length/LENGTH)*LENGTH/length)
-	snow.albedo_color = Color("c4d2e3")
-	wood.albedo_color = Color("422b24")
-	bark.albedo_color = Color("141c22")
 	reflector.albedo_color = Color("ffc395")
 	reflector.emission_enabled = true
 	reflector.emission = Color("e7773e")
@@ -47,18 +45,16 @@ func _init():
 		limbs.append(timber(183+i))
 	for mat in [ground,snowbank]:
 		mat.shader = preload("res://powder.gdshader")
-		mat.set_shader_parameter("powder",preload("res://textures/powder.webp"))
-		mat.set_shader_parameter("grain",preload("res://textures/snow.webp"))
+		PBR.bind_maps(mat,PBR.SNOW)
 		mat.set_shader_parameter("road",mat==ground)
 	snow.cull_mode = BaseMaterial3D.CULL_DISABLED
-	snow.normal_enabled = true
-	snow.normal_texture = preload("res://textures/snow.webp")
-	snow.normal_scale = .29
-	wood.albedo_texture = preload("res://textures/boards.webp")
+	PBR.mapped(snow,PBR.SNOW,.39)
+	snow.albedo_color = Color(1.19,1.28,1.36)
+	PBR.mapped(wood,PBR.BOARDS,.68)
 	wood.albedo_color = Color("dac5b1")
 	wood.uv1_triplanar = true
 	wood.uv1_scale = Vector3(.42,.42,.42)
-	bark.albedo_texture = preload("res://textures/trunk.webp")
+	PBR.mapped(bark,PBR.BARK,.64)
 	bark.albedo_color = Color("aaa199")
 	bark.uv1_triplanar = true
 	for j in 3:

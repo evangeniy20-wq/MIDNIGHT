@@ -23,6 +23,11 @@ func capture():
 	driver.select_route(true)
 	driver.cabin.sync(driver,true)
 	await shot("HIGHWAY",4)
+	driver.weather.choose(7,driver)
+	driver.update_lights(1.)
+	driver.cabin.sync(driver,true)
+	await shot("RAIN",3)
+	driver.weather.choose(0,driver)
 	driver.speed = 21.
 	driver.s = 1195.
 	driver.graphics.hands = 2

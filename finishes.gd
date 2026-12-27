@@ -1,4 +1,5 @@
 extends RefCounted
+const PBR = preload("res://pbr.gd")
 
 # A single seamless, mipmapped texture shared by all finishes. The channels
 # carry layered clouds, cellular aggregate and a fine random grain.
@@ -40,7 +41,11 @@ static func surface(shader,style,hex):
 	return material
 
 static func vehicle(style,hex):
-	return surface(preload("res://coachwork.gdshader"),style,hex)
+	var mat = surface(preload("res://coachwork.gdshader"),style,hex)
+	if style in [0,3,4]: PBR.bind_maps(mat,PBR.PAINT if style==0 else PBR.STEEL)
+	return mat
 
 static func roadside(style,hex):
-	return surface(preload("res://roadside.gdshader"),style,hex)
+	var mat = surface(preload("res://roadside.gdshader"),style,hex)
+	if style in [0,1,4]: PBR.bind_maps(mat,PBR.CONCRETE if style==0 else PBR.STEEL)
+	return mat
