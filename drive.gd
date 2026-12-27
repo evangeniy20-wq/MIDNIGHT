@@ -14,6 +14,7 @@ var hud = preload("res://panel.gd").new()
 var cabin = preload("res://cockpit.gd").new()
 var car := Node3D.new()
 var camera := Camera3D.new()
+var planar = preload("res://planar.gd").new()
 var lamps := []
 var pool := SpotLight3D.new()
 var stereo := AudioStreamPlayer.new()
@@ -113,10 +114,14 @@ func _ready():
 	env.fog_light_color = Color("1c2c45")
 	env.fog_sky_affect = 0.25
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true
-	env.glow_intensity = 0.69
-	env.glow_bloom = 0.025
-	env.glow_hdr_threshold = .71
+	# Extract only the bright HDR highlights, without a full-frame glow floor.
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.glow_bloom = 0.
+	env.glow_hdr_luminance_cap = 8.
+	env.glow_hdr_scale = 1.65
+	env.glow_normalized = true
+	var levels = [.57,.84,.59,.32,.16,.07,.02]
+	for i in levels.size(): env.set_glow_level(i,levels[i])
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.035
 	env.adjustment_saturation = .87
@@ -145,6 +150,7 @@ func _ready():
 	mirror_env.ssao_enabled = false
 	mirror_env.volumetric_fog_enabled = false
 	mirror_env.glow_enabled = false
+	planar.setup(self,mirror_env)
 	cabin.rear.get_camera_3d().environment = mirror_env
 	for entry in cabin.inside.side_views:
 		entry[1].environment = mirror_env
@@ -229,6 +235,7 @@ func select_route(enabled):
 	update_lights(0.)
 
 func reset_car():
+	planar.invalidate()
 	speed = 0.
 	offset = 5.62 if highway else 0.
 	lane = offset
@@ -259,8 +266,8 @@ func update_lights(dt):
 	else:
 		flakes.visible = true
 	cabin_flash.light_energy = intensity
-	env.tonemap_exposure = [.80,.90,1.,1.1,1.2][graphics.values[10]]*(1.+.21*tunnel-.12*traffic.glare)
-	env.glow_intensity = .69+.29*traffic.glare
+	env.tonemap_exposure = [.80,.90,1.,1.1,1.2][graphics.values[11]]*(1.+.21*tunnel-.12*traffic.glare)
+	graphics.bloom(self)
 
 func toggle_cruise():
 	cruise = not cruise
@@ -327,6 +334,7 @@ func save_wipers():
 	graphics.save(cabin.screen.mode)
 
 func menu_action(hit):
+	planar.invalidate()
 	if hit>=hud.GRAPHICS_BASE and hit<hud.GRAPHICS_BASE+graphics.TITLES.size()*2:
 		graphics.step((hit-hud.GRAPHICS_BASE)>>1,-1 if hit%2==0 else 1,self)
 		return
@@ -594,6 +602,7 @@ func _physics_process(dt):
 	cabin.screen.advance(dt,offset if not highway else 0.,speed)
 
 func _process(_dt):
+	planar.sync(self)
 	hud.queue_redraw()
 	cabin.sync(self)
 	if not motor.playing: return
@@ -603,6 +612,7 @@ func _process(_dt):
 		if count>0: playback.push_buffer(audio.render(self,count))
 
 func _exit_tree():
+	planar.detach()
 	motor.stop()
 	stereo.stop()
 

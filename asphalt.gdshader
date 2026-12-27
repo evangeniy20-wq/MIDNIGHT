@@ -3,6 +3,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D pattern : repeat_enable,filter_linear_mipmap_anisotropic;
 uniform float rain = 0.;
 #include "res://pbr.gdshaderinc"
+#include "res://planar.gdshaderinc"
 
 float stripe(float d,float w,float aa) {
 	return 1.-smoothstep(w-aa,w+aa,abs(d));
@@ -49,4 +50,11 @@ void fragment() {
 	SPECULAR=.44;
 	CLEARCOAT=(.12+.78*water)*(1.-salt);
 	CLEARCOAT_ROUGHNESS=mix(.32,.08,water);
+	// A thin thaw film survives on polished wheel paths. Standing water
+	// gives a much sharper return than dry grit or retroreflective paint.
+	float grazing=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),4.);
+	float film=.038+.076*(1.-wear)+.49*water;
+	float response=film*(.24+.84*grazing)*(1.-salt)*(1.-.78*paint);
+	vec2 ripple=(g*.73+n*.27)*(1.-.61*water)+.09*(stone.gb-.5);
+	EMISSION=road_reflection(VERTEX,INV_VIEW_MATRIX[3].xyz,ripple,ROUGHNESS,response);
 }

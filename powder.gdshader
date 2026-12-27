@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 #include "res://pbr.gdshaderinc"
+#include "res://planar.gdshaderinc"
 uniform bool road = false;
 uniform int detail = 2;
 
@@ -40,6 +41,10 @@ void fragment(){
 	ALBEDO = vec3(.785,.84,.91)*mix(.62,1.,density)*(1.-packed-center*.135);
 	ROUGHNESS = clamp(orm.g-.24*rut-.27*ice+.07*imprint-.42*dust,.19,.94);
 	SPECULAR = .41+.15*rut;
+	if (road) {
+		float grazing=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),4.);
+		EMISSION=road_reflection(VERTEX,INV_VIEW_MATRIX[3].xyz,slope,ROUGHNESS,ice*(.026+.16*grazing));
+	}
 	if (detail==2) {
 		// A second, smoother lobe for the translucent crust in the tyre tracks.
 		CLEARCOAT = .62*ice+.08*dust;

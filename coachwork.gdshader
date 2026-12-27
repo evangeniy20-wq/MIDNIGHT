@@ -82,7 +82,7 @@ void fragment(){
 	} else {
 		float lens=length((fract(uv*vec2(32.,38.))-.5)*2.);
 		float led=mix(1.-smoothstep(.32,.94,lens),.55,smoothstep(.001,.019,aa));
-		extra=colour*(.94+led*3.97);
+		extra=colour*(1.34+led*6.2);
 		highlight=.78;
 		rough=.2;
 	}

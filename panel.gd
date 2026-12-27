@@ -28,7 +28,7 @@ const MAIN = [0,46,1,2,15,3]
 const ROUTES = [47,48,49,50,51]
 const LEFT = 96
 const WIDTH = 554
-const ROW = 46
+const ROW = 43
 const GRAPHICS_BASE = 60
 
 func area(i):
@@ -135,8 +135,8 @@ func _graphics(hot):
 		var row = Rect2(LEFT,area(i).position.y,WIDTH,ROW)
 		if hot==i or hot==i+1: draw_rect(row,Color("1d2c3b"))
 		draw_line(row.end-Vector2(WIDTH,0),row.end,Color("303a44"))
-		text_at(row.position+Vector2(8,32),g.TITLES[j],21)
-		text_at(row.end-Vector2(113,17),g.OPTIONS[j][g.values[j]],20,AMBER,true)
+		text_at(row.position+Vector2(8,29),g.TITLES[j],21)
+		text_at(row.end-Vector2(113,14),g.OPTIONS[j][g.values[j]],20,AMBER,true)
 		for arrow in [i,i+1]:
 			var r = area(arrow)
 			text_at(r.get_center()+Vector2(0,8),"‹" if arrow==i else "›",26,AMBER if arrow==hot else muted,true)
@@ -205,7 +205,7 @@ func _draw():
 			return
 		text_at(Vector2(480,138),"AUX   %02d%%      %d°C   %s     −12°C" % [roundi(driver.volume*100),c.temperature,"MAX" if c.defrost else "F"+str(c.fan)],38,AMBER,true)
 		return
-	if driver.graphics.values[11]:
+	if driver.graphics.values[12]:
 		draw_rect(Rect2(w-140,24,112,42),Color(0,0,0,.62))
 		text_at(Vector2(w-84,52),"%d FPS" % Engine.get_frames_per_second(),20,Color.WHITE,true)
 	if not driver.parked:
@@ -223,7 +223,7 @@ func _draw():
 	if driver.settings_open:
 		_settings(active)
 		return
-	text_at(Vector2(98,h*.174),"M I D N I G H T    /    0 . 1 1",18,AMBER)
+	text_at(Vector2(98,h*.174),"M I D N I G H T    /    0 . 1 2",18,AMBER)
 	text_at(Vector2(88,h*.292),"ПОЛНОЧЬ",90)
 	text_at(Vector2(98,h*.36),"Ночная трасса     /     61,4 км     /     BMW E39" if driver.highway else "Зимний перевал     /     32 км     /     BMW E39",19,Color("becada"))
 	for i in MAIN:

@@ -7,9 +7,9 @@ var trim = finish("181a21",.43)
 var rubber = Finish.vehicle(2,"17181a")
 var alloy = Finish.vehicle(4,"9ea6ad")
 var glass = Finish.vehicle(1,"0e1a24")
-var head = finish("ddedff",.23,0.,5.)
+var head = finish("ddedff",.23,0.,8.5)
 var tail = Finish.vehicle(5,"ff1606")
-var amber = finish("ff7a0a",.33,0.,3.)
+var amber = finish("ff7a0a",.33,0.,5.)
 var plate = finish("dcded7",.45,0.,.20)
 var templates = {}
 var parts = {}
@@ -243,8 +243,8 @@ func submit(parent,a,dz,spray):
 	for side in [-1,1]:
 		batches.put(parent,section,effects[0],pose.translated_local(Vector3(side*x,y,-l-.116)).scaled_local(Vector3(2.82,1.65,1.)))
 		batches.put(parent,section,effects[1],pose.translated_local(Vector3(side*x,y,l+.114)).scaled_local(Vector3(1.53,.81,1.)))
-		batches.put(parent,section,reflections[0],pose.translated_local(Vector3(side*x,.019,-l-3.9)).rotated_local(Vector3.UP,PI))
-		batches.put(parent,section,reflections[1],pose.translated_local(Vector3(side*x,.019,l+3.9)))
+		batches.put(parent,section,reflections[0],pose.translated_local(Vector3(side*x,.019,-l-3.9)).rotated_local(Vector3.UP,PI),null,4)
+		batches.put(parent,section,reflections[1],pose.translated_local(Vector3(side*x,.019,l+3.9)),null,4)
 
 func beacon(a):
 	var bar = MeshInstance3D.new()

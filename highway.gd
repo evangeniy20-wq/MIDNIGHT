@@ -9,11 +9,11 @@ var city = ShaderMaterial.new()
 var steel = Finish.roadside(1,"79828e")
 var concrete = Finish.roadside(0,"656972")
 var dark = Finish.roadside(4,"303641")
-var white = material("e4f0ff",.3,.0,1.46)
-var sodium = material("ffba69",.27,.0,3.8)
-var red = material("ff391a",.3,.0,1.8)
+var white = material("e4f0ff",.3,.0,2.1)
+var sodium = material("ffba69",.27,.0,5.6)
+var red = material("ff391a",.3,.0,2.6)
 var blue = Finish.roadside(2,"074377")
-var cyan = material("39cccc",.25,.0,2.)
+var cyan = material("39cccc",.25,.0,3.15)
 var cafe = Finish.roadside(3,"ffac56")
 const Instances = preload("res://instances.gd")
 var scenery = Instances.new()
@@ -223,7 +223,9 @@ func build(road,node,index):
 				box(p,0,h*.5-6,0,19,h+12,17,city)
 				box(p,0,h+.25,0,.31,.52,.31,red)
 	if bridge:
-		box(mid,0,-1.,0,18,1.9,65,concrete)
+		# Keep the underside out of the road reflection camera.
+		var deck = mid.translated_local(Vector3(0,-1.,0)).scaled_local(Vector3(18,1.9,65))
+		Instances.group(node,Instances.cube,[deck],concrete,4)
 		box(mid,0,-10,0,294,.2,65,steel)
 	elif not zone in [2,29,65]:
 		for kind in 3:

@@ -18,6 +18,7 @@ func choose(i,d):
 	select(index if index!=6 else 0,d)
 
 func select(i,d):
+	d.planar.invalidate()
 	mode = i
 	d.road.freeway.asphalt.set_shader_parameter("rain",1. if mode==7 else 0.)
 	d.flakes.material.set_shader_parameter("rain",mode==7)

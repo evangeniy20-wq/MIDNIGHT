@@ -3,8 +3,8 @@ extends RefCounted
 # Per-player settings. Resolution refers to the 3D buffer, never the menu.
 const FILE = "user://midnight.cfg"
 const PRESET_NAMES = ["Среднее","Высокое","Ультра"]
-const KEYS = ["scale","msaa","shadows","fog","bounce","ssr","mirrors","snow","glow","shoulders","brightness","fps"]
-const TITLES = ["Разрешение 3D","Сглаживание","Мягкие тени","Объёмный свет","Непрямой свет","Отражения","Зеркала","Детали снега","Свечение","Детали обочин","Яркость","Счётчик FPS"]
+const KEYS = ["scale","msaa","shadows","fog","bounce","ssr","mirrors","snow","glow","shoulders","planar","brightness","fps"]
+const TITLES = ["Разрешение 3D","Сглаживание","Мягкие тени","Объёмный свет","Непрямой свет","Экранные отражения","Зеркала","Детали снега","Эмиссивный блум","Детали обочин","Планарные отражения","Яркость","Счётчик FPS"]
 const LEVELS = ["Выкл.","Высокие","Ультра"]
 const SWITCH = ["Выкл.","Вкл."]
 const OPTIONS = [
@@ -14,13 +14,13 @@ const OPTIONS = [
 	["Выкл.","Высокий","Ультра"],
 	["Выкл.","Высокий","Ультра"],
 	LEVELS, ["Средние","Высокие","Ультра"], ["Средние","Высокие","Ультра"],
-	SWITCH, ["Редкие","Обычные","Густые"], ["80 %","90 %","100 %","110 %","120 %"], SWITCH
+	["Выкл.","Мягкий","Яркий"], ["Редкие","Обычные","Густые"], LEVELS, ["80 %","90 %","100 %","110 %","120 %"], SWITCH
 ]
 # Leave exposure and the frame counter alone when switching quality.
 const PRESETS = [
-	[1,1,0,0,0,0,0,0,1,0],
-	[2,2,1,1,1,1,1,1,1,1],
-	[2,3,2,2,2,2,2,2,1,2]
+	[1,1,0,0,0,0,0,0,1,0,0],
+	[2,2,1,1,1,1,1,1,1,1,1],
+	[2,3,2,2,2,2,2,2,2,2,2]
 ]
 var values = PRESETS[2] + [2,0]
 var saved = true
@@ -66,6 +66,10 @@ func step(index,delta,driver):
 	values[index] = posmod(values[index]+delta,OPTIONS[index].size())
 	apply(driver,index)
 	save(driver.cabin.screen.mode)
+
+func bloom(driver):
+	var level = values[8]
+	driver.env.glow_intensity = [0.,.48,.88][level]*(1.+.17*driver.traffic.glare)
 
 func apply(driver,changed=-1):
 	var vp = driver.get_viewport()
@@ -118,6 +122,10 @@ func apply(driver,changed=-1):
 	if changed in [-1,7]:
 		for mat in [driver.road.ground,driver.road.snowbank]:
 			mat.set_shader_parameter("detail",values[7])
-	if changed in [-1,8]: env.glow_enabled = bool(values[8])
+	if changed in [-1,8]:
+		env.glow_enabled = values[8]>0
+		env.glow_hdr_threshold = 1.18 if values[8]==1 else .96
+		bloom(driver)
 	if changed in [-1,9]: driver.road.shoulders.update(values[9],driver.road.chunks)
-	if changed in [-1,10]: env.tonemap_exposure = [.80,.90,1.,1.1,1.2][values[10]]
+	if changed in [-1,10]: driver.planar.configure(driver,values[10])
+	if changed in [-1,11]: env.tonemap_exposure = [.80,.90,1.,1.1,1.2][values[11]]

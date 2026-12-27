@@ -67,7 +67,7 @@ void fragment(){
 		float frame=1.-smoothstep(.01,.04+aa,min(min(UV.x,1.-UV.x),min(UV.y,1.-UV.y)));
 		float curtain=.64+.29*clouds.r+blinds+.27*seed;
 		float shade=.28+.73*smoothstep(.07,.58,UV.x+.22*seed);
-		emission=col*curtain*shade*(1.-.86*frame)*1.46;
+		emission=col*curtain*shade*(1.-.86*frame)*2.12;
 		col*=.27;
 		rough=.22;
 	} else {

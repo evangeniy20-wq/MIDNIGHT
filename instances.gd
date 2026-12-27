@@ -35,7 +35,8 @@ class Stream:
 	var colours = []
 	var used = 0
 
-	func _init(parent,mesh,painted):
+	func _init(parent,mesh,painted,layer):
+		node.layers = layer
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.use_custom_data = painted
 		batch.mesh = mesh
@@ -65,12 +66,12 @@ class Stream:
 
 var buckets = {}
 var streams = []
-func put(parent,section,mesh,pose,colour=null):
+func put(parent,section,mesh,pose,colour=null,layer=1):
 	# A spatial key keeps distant traffic out of the near camera/shadow passes.
 	if not buckets.has(section): buckets[section] = {}
 	var cell = buckets[section]
 	if not cell.has(mesh):
-		cell[mesh] = Stream.new(parent,mesh,colour!=null)
+		cell[mesh] = Stream.new(parent,mesh,colour!=null,layer)
 		streams.append(cell[mesh])
 	cell[mesh].put(pose,colour)
 

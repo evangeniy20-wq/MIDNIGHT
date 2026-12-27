@@ -6,6 +6,7 @@ var material = ShaderMaterial.new()
 var clock = 0.
 
 func _init():
+	layers = 4
 	material.shader = preload("res://snowfall.gdshader")
 	var quad = QuadMesh.new()
 	quad.size = Vector2.ONE

@@ -22,11 +22,18 @@ func capture():
 	driver.graphics.traffic = 3
 	driver.select_route(true)
 	driver.cabin.sync(driver,true)
-	await shot("HIGHWAY",4)
+	await shot("HIGHWAY",3)
 	driver.weather.choose(7,driver)
 	driver.update_lights(1.)
 	driver.cabin.sync(driver,true)
 	await shot("RAIN",3)
+	# Isolate the planar contribution without moving the traffic or camera.
+	var reflected = driver.planar.get_texture().get_image()
+	reflected.resize(480,270,Image.INTERPOLATE_LANCZOS)
+	print("PLANE_PREVIEW="+Marshalls.raw_to_base64(reflected.save_jpg_to_buffer(.82)))
+	driver.planar.configure(driver,0)
+	await shot("NOPLANE",2)
+	driver.planar.configure(driver,2)
 	driver.weather.choose(0,driver)
 	driver.speed = 21.
 	driver.s = 1195.
@@ -44,13 +51,10 @@ func capture():
 	driver.update_lights(1.)
 	driver.cabin.sync(driver,true)
 	await shot("TUNNEL",3)
+	driver.env.glow_enabled = false
+	await shot("NOBLOOM",2)
+	driver.env.glow_enabled = true
 	driver.graphics.hands = 1
-	driver.steer = .41
-	driver.look.y = -.37
-	driver.position_car()
-	driver.camera.fov = 49
-	driver.cabin.sync(driver,true)
-	await shot("HANDS",2)
 	driver.select_route(false)
 	driver.camera.fov = 63
 	driver.look.y = -.074
