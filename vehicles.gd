@@ -211,13 +211,13 @@ func create(kind,hue):
 	beam.spot_angle = 33.
 	beam.spot_range = 32
 	beam.spot_attenuation = .56
-	beam.light_volumetric_fog_energy = .23
+	beam.light_volumetric_fog_energy = 1.57
 	node.add_child(beam)
 	var stop = OmniLight3D.new()
 	stop.position = Vector3(0,.76,l+.27)
 	stop.light_color = Color("ff1c0c")
 	stop.omni_range = 5.
-	stop.light_volumetric_fog_energy = 0.
+	stop.light_volumetric_fog_energy = .57
 	stop.light_specular = .014
 	stop.light_cull_mask = 13
 	node.add_child(stop)

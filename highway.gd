@@ -4,6 +4,7 @@ const Finish = preload("res://finishes.gd")
 const LENGTH = 61440
 const PLACES = ["Северск", "Озёрный", "Высокий бор", "Новый мост", "Сосновка", "Заречье"]
 var route = PackedVector3Array()
+var haze = ShaderMaterial.new()
 var asphalt = ShaderMaterial.new()
 var city = ShaderMaterial.new()
 var steel = Finish.roadside(1,"79828e")
@@ -69,12 +70,37 @@ func lamp(node,t,p,color,energy,radius):
 	light.omni_attenuation = .91
 	light.light_size = .41
 	light.light_specular = .36
-	light.light_volumetric_fog_energy = .31
+	light.light_volumetric_fog_energy = .93
 	light.light_cull_mask = 13
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 95
 	light.distance_fade_length = 65
 	node.add_child(light)
+
+# Shielded street fixtures cast downward pools through the local haze.
+func street_light(node,t,side):
+	var pole = t.translated_local(Vector3(side*6.,9.34,0.))
+	var light = SpotLight3D.new()
+	light.transform = pole.rotated_local(Vector3.RIGHT,-PI*.5)
+	light.light_color = Color("ffbf7f")
+	light.light_energy = 5.2
+	light.spot_range = 23.
+	light.spot_angle = 43.
+	light.spot_angle_attenuation = .73
+	light.spot_attenuation = .82
+	light.light_size = .41
+	light.light_specular = .45
+	light.light_volumetric_fog_energy = 3.55
+	light.light_cull_mask = 13
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 95.
+	light.distance_fade_length = 65.
+	node.add_child(light)
+	var column = FogVolume.new()
+	column.material = haze
+	column.size = Vector3(15.,11.,15.)
+	column.transform = pole.translated_local(Vector3(0.,-4.65,0.))
+	node.add_child(column)
 
 func sign_text(node,t,p,caption,scale_factor):
 	var label = Label3D.new()
@@ -195,7 +221,7 @@ func build(road,node,index):
 				box(t,side*7.68,9.87,0,3.43,.12,.16,steel)
 				box(t,side*6.05,9.72,0,1.2,.23,.49,dark)
 				box(t,side*6.05,9.57,0,1.07,.08,.43,sodium)
-				lamp(node,t,Vector3(side*6,9.34,0),"ffcc90",3.1,24.)
+				street_light(node,t,side)
 		if inside:
 			box(t,0,7.59,0,21.,1.29,8.13,dark)
 			if j%2==0: lamp(node,t,Vector3(0,6.44,0),"ffc689",2.4,18.)

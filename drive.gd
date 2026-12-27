@@ -14,6 +14,7 @@ var hud = preload("res://panel.gd").new()
 var cabin = preload("res://cockpit.gd").new()
 var car := Node3D.new()
 var camera := Camera3D.new()
+var cinema = preload("res://cinema.gd").new()
 var planar = preload("res://planar.gd").new()
 var lamps := []
 var pool := SpotLight3D.new()
@@ -141,8 +142,8 @@ func _ready():
 	env.volumetric_fog_anisotropy = .16
 	env.volumetric_fog_detail_spread = 2.45
 	env.volumetric_fog_temporal_reprojection_amount = .76
-	env.volumetric_fog_length = 89
-	env.volumetric_fog_albedo = Color("acbcd1")
+	env.volumetric_fog_length = 103
+	env.volumetric_fog_albedo = Color("c1cde0")
 	env.volumetric_fog_ambient_inject = 0.12
 	var mirror_env = env.duplicate()
 	mirror_env.ssr_enabled = false
@@ -213,7 +214,9 @@ func _ready():
 	picker.filters = PackedStringArray(["*.mp3,*.ogg,*.wav ; MP3 / Ogg Vorbis / WAV"])
 	picker.title = "Моя музыка"
 	picker.files_selected.connect(load_list)
+	cinema.setup(self,clouds)
 	var layer = CanvasLayer.new()
+	layer.layer = 2
 	add_child(layer)
 	hud.driver = self
 	layer.add_child(hud)
@@ -228,6 +231,7 @@ func select_route(enabled):
 	beams()
 	s = 0.
 	tunnel = 0.
+	cinema.adaptation = 1.
 	sport = false
 	look = Vector2.ZERO
 	reset_car()
@@ -266,7 +270,8 @@ func update_lights(dt):
 	else:
 		flakes.visible = true
 	cabin_flash.light_energy = intensity
-	env.tonemap_exposure = [.80,.90,1.,1.1,1.2][graphics.values[11]]*(1.+.21*tunnel-.12*traffic.glare)
+	cinema.atmosphere(self)
+	cinema.expose(self,dt)
 	graphics.bloom(self)
 
 func toggle_cruise():
@@ -287,10 +292,10 @@ func beams():
 		lamp.light_specular = .13 if highway else 1.
 		lamp.spot_range = 104 if high else 56
 		lamp.light_energy = 6.7 if high else 4.22
-		lamp.light_volumetric_fog_energy = 2.1 if high else 1.93
+		lamp.light_volumetric_fog_energy = 3.45 if high else 2.54
 		if highway:
 			lamp.light_energy *= .49
-			lamp.light_volumetric_fog_energy *= .38
+			lamp.light_volumetric_fog_energy *= .84
 		lamp.spot_angle = 24. if high else 32.
 		lamp.rotation.x = deg_to_rad(-2.8 if high else -5.0)
 

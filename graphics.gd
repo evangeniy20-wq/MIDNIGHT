@@ -3,8 +3,8 @@ extends RefCounted
 # Per-player settings. Resolution refers to the 3D buffer, never the menu.
 const FILE = "user://midnight.cfg"
 const PRESET_NAMES = ["Среднее","Высокое","Ультра"]
-const KEYS = ["scale","msaa","shadows","fog","bounce","ssr","mirrors","snow","glow","shoulders","planar","brightness","fps"]
-const TITLES = ["Разрешение 3D","Сглаживание","Мягкие тени","Объёмный свет","Непрямой свет","Экранные отражения","Зеркала","Детали снега","Эмиссивный блум","Детали обочин","Планарные отражения","Яркость","Счётчик FPS"]
+const KEYS = ["scale","msaa","shadows","fog","bounce","ssr","mirrors","snow","glow","shoulders","planar","brightness","fps","grade","grade_mix","film"]
+const TITLES = ["Разрешение 3D","Сглаживание","Мягкие тени","Объёмный свет","Непрямой свет","Экранные отражения","Зеркала","Детали снега","Эмиссивный блум","Детали обочин","Планарные отражения","Яркость","Счётчик FPS","Цветокоррекция","Сила коррекции","Зерно и виньетка"]
 const LEVELS = ["Выкл.","Высокие","Ультра"]
 const SWITCH = ["Выкл.","Вкл."]
 const OPTIONS = [
@@ -14,7 +14,8 @@ const OPTIONS = [
 	["Выкл.","Высокий","Ультра"],
 	["Выкл.","Высокий","Ультра"],
 	LEVELS, ["Средние","Высокие","Ультра"], ["Средние","Высокие","Ультра"],
-	["Выкл.","Мягкий","Яркий"], ["Редкие","Обычные","Густые"], LEVELS, ["80 %","90 %","100 %","110 %","120 %"], SWITCH
+	["Выкл.","Мягкий","Яркий"], ["Редкие","Обычные","Густые"], LEVELS, ["80 %","90 %","100 %","110 %","120 %"], SWITCH,
+	["Выкл.","Кино","Север","Янтарь"], ["25 %","50 %","75 %","100 %"], ["Выкл.","Мягкие","Выраженные"]
 ]
 # Leave exposure and the frame counter alone when switching quality.
 const PRESETS = [
@@ -22,7 +23,7 @@ const PRESETS = [
 	[2,2,1,1,1,1,1,1,1,1,1],
 	[2,3,2,2,2,2,2,2,2,2,2]
 ]
-var values = PRESETS[2] + [2,0]
+var values = PRESETS[2] + [2,0,1,3,1]
 var saved = true
 var traffic = 2
 var highway = true
@@ -103,7 +104,7 @@ func apply(driver,changed=-1):
 	if changed in [-1,3]:
 		var quality = values[3]
 		env.volumetric_fog_enabled = quality>0
-		env.fog_density = [.011,.0078,.0078][quality]
+		driver.cinema.atmosphere(driver)
 		RenderingServer.environment_set_volumetric_fog_volume_size([96,144,224][quality],[64,96,160][quality])
 	if changed in [-1,4]:
 		var quality = values[4]
@@ -128,4 +129,5 @@ func apply(driver,changed=-1):
 		bloom(driver)
 	if changed in [-1,9]: driver.road.shoulders.update(values[9],driver.road.chunks)
 	if changed in [-1,10]: driver.planar.configure(driver,values[10])
-	if changed in [-1,11]: env.tonemap_exposure = [.80,.90,1.,1.1,1.2][values[11]]
+	if changed in [-1,11]: driver.cinema.expose(driver,0.)
+	if changed in [-1,13,14,15]: driver.cinema.style(values[13],values[14],values[15])

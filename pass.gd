@@ -193,6 +193,7 @@ func chalet(parent,s):
 	lamp.light_color = Color("ff9c54")
 	lamp.omni_range = 9
 	lamp.light_energy = 3.8
+	lamp.light_volumetric_fog_energy = 2.15
 	lamp.shadow_enabled = true
 	lamp.light_size = .32
 	for side in [-1,1]:

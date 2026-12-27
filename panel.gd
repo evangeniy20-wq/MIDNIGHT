@@ -28,7 +28,8 @@ const MAIN = [0,46,1,2,15,3]
 const ROUTES = [47,48,49,50,51]
 const LEFT = 96
 const WIDTH = 554
-const ROW = 43
+const ROW = 36
+const FIRST_ROW = 227
 const GRAPHICS_BASE = 60
 
 func area(i):
@@ -40,7 +41,7 @@ func area(i):
 		if i in [12,13]: return Rect2(506+(i-12)*75,y_cabin,69,46)
 		return Rect2(95,y_cabin,555,49)
 	if i>=GRAPHICS_BASE:
-		var y_row = 238+((i-GRAPHICS_BASE)>>1)*ROW
+		var y_row = FIRST_ROW+((i-GRAPHICS_BASE)>>1)*ROW
 		return Rect2(LEFT+WIDTH-(227 if i%2==0 else 47),y_row,47,ROW-1)
 	if i>=16: return Rect2(LEFT+(i-16)*188,162,178,50)
 	return Rect2(95,36,150,44)
@@ -54,7 +55,7 @@ func item_at(point):
 		for i in [4,16,17,18]:
 			if area(i).has_point(point): return i
 		for i in driver.graphics.KEYS.size():
-			var row = Rect2(LEFT,238+i*ROW,WIDTH,ROW)
+			var row = Rect2(LEFT,FIRST_ROW+i*ROW,WIDTH,ROW)
 			if row.has_point(point): return GRAPHICS_BASE+i*2+int(not area(GRAPHICS_BASE+i*2).has_point(point))
 		return -1
 	for i in (CABIN+[4,13] if driver.settings_open else MAIN):
@@ -135,12 +136,12 @@ func _graphics(hot):
 		var row = Rect2(LEFT,area(i).position.y,WIDTH,ROW)
 		if hot==i or hot==i+1: draw_rect(row,Color("1d2c3b"))
 		draw_line(row.end-Vector2(WIDTH,0),row.end,Color("303a44"))
-		text_at(row.position+Vector2(8,29),g.TITLES[j],21)
-		text_at(row.end-Vector2(113,14),g.OPTIONS[j][g.values[j]],20,AMBER,true)
+		text_at(row.position+Vector2(8,25),g.TITLES[j],20)
+		text_at(row.end-Vector2(113,11),g.OPTIONS[j][g.values[j]],19,AMBER,true)
 		for arrow in [i,i+1]:
 			var r = area(arrow)
 			text_at(r.get_center()+Vector2(0,8),"‹" if arrow==i else "›",26,AMBER if arrow==hot else muted,true)
-	text_at(Vector2(LEFT+6,825),"Изменения сохраняются автоматически" if g.saved else "Не удалось записать настройки на диск",17,muted if g.saved else AMBER)
+	text_at(Vector2(LEFT+6,839),"Изменения сохраняются автоматически" if g.saved else "Не удалось записать настройки на диск",17,muted if g.saved else AMBER)
 
 func _console():
 	var c = driver.controls
@@ -223,7 +224,7 @@ func _draw():
 	if driver.settings_open:
 		_settings(active)
 		return
-	text_at(Vector2(98,h*.174),"M I D N I G H T    /    0 . 1 2",18,AMBER)
+	text_at(Vector2(98,h*.174),"M I D N I G H T    /    0 . 1 3",18,AMBER)
 	text_at(Vector2(88,h*.292),"ПОЛНОЧЬ",90)
 	text_at(Vector2(98,h*.36),"Ночная трасса     /     61,4 км     /     BMW E39" if driver.highway else "Зимний перевал     /     32 км     /     BMW E39",19,Color("becada"))
 	for i in MAIN:
