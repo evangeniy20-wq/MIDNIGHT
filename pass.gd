@@ -19,6 +19,9 @@ var snowbank = ShaderMaterial.new()
 var last := -999
 var mist = ShaderMaterial.new()
 var detail = 2
+const Instances = preload("res://instances.gd")
+var scenery = Instances.new()
+var shoulders = preload("res://shoulders.gd").new()
 
 func _init():
 	mist.shader = preload("res://drift.gdshader")
@@ -160,41 +163,34 @@ func species(kind):
 	st.index()
 	return st.commit()
 
-func block(parent,pos,size,mat,tilt=0.0):
-	var mesh = BoxMesh.new()
-	mesh.size = size
-	mesh.material = mat
-	var item = MeshInstance3D.new()
-	item.mesh = mesh
-	parent.add_child(item)
-	item.position = pos
-	item.rotation.z = tilt
+func block(pos,size,mat,tilt=0.0):
+	scenery.box(mat,Transform3D(Basis(Vector3.BACK,tilt).scaled_local(size),pos))
 
 func chalet(parent,s):
 	var house = Node3D.new()
 	parent.add_child(house)
 	house.position = at(s)+right(s)*11
 	house.look_at(at(s),Vector3.UP,true)
-	block(house,Vector3(0,1.35,0),Vector3(7,4.2,6),wood)
+	block(Vector3(0,1.35,0),Vector3(7,4.2,6),wood)
 	for n in 19:
-		block(house,Vector3(0,0.15+n*.182,0),Vector3(7.08,.163,6.08),wood)
+		block(Vector3(0,0.15+n*.182,0),Vector3(7.08,.163,6.08),wood)
 	for n in 8:
-		block(house,Vector3(0,3.51+n*.108,0),Vector3(6.6-n*.77,.128,6.01),wood)
-	block(house,Vector3(2.3,4.1,-.8),Vector3(.68,2.5,.75),bark)
-	block(house,Vector3(2.3,5.4,-.8),Vector3(.86,.17,.94),snow)
+		block(Vector3(0,3.51+n*.108,0),Vector3(6.6-n*.77,.128,6.01),wood)
+	block(Vector3(2.3,4.1,-.8),Vector3(.68,2.5,.75),bark)
+	block(Vector3(2.3,5.4,-.8),Vector3(.86,.17,.94),snow)
 	for side in [-1,1]:
-		block(house,Vector3(side*1.96,3.98,0),Vector3(4.65,0.48,7),snow,-side*0.34)
-		block(house,Vector3(side*1.96,3.78,0),Vector3(4.62,0.27,7.05),bark,-side*.34)
-		block(house,Vector3(side*2,1.8,3.07),Vector3(1.7,1.52,.12),bark)
-		block(house,Vector3(side*2,1.03,3.23),Vector3(1.84,.13,.32),snow)
-		block(house,Vector3(side*2,1.82,3.22),Vector3(1.62,.075,.07),wood)
+		block(Vector3(side*1.96,3.98,0),Vector3(4.65,0.48,7),snow,-side*0.34)
+		block(Vector3(side*1.96,3.78,0),Vector3(4.62,0.27,7.05),bark,-side*.34)
+		block(Vector3(side*2,1.8,3.07),Vector3(1.7,1.52,.12),bark)
+		block(Vector3(side*2,1.03,3.23),Vector3(1.84,.13,.32),snow)
+		block(Vector3(side*2,1.82,3.22),Vector3(1.62,.075,.07),wood)
 		for j in [-1,1]:
-			block(house,Vector3(side*2+j*0.38,1.78,3.14),Vector3(0.67,1.23,0.08),glow)
-			block(house,Vector3(side*3.54,1.7,j*1.5),Vector3(.18,1.2,1.1),glow)
-			block(house,Vector3(side*3.62,1.7,j*1.5),Vector3(.1,1.25,.075),wood)
-			block(house,Vector3(side*3.62,1.78,j*1.5),Vector3(.1,.065,1.2),wood)
-			block(house,Vector3(side*3.62,1.09,j*1.5),Vector3(.31,.1,1.32),snow)
-	block(house,Vector3(0,1,3.04),Vector3(1.3,2.4,0.12),bark)
+			block(Vector3(side*2+j*0.38,1.78,3.14),Vector3(0.67,1.23,0.08),glow)
+			block(Vector3(side*3.54,1.7,j*1.5),Vector3(.18,1.2,1.1),glow)
+			block(Vector3(side*3.62,1.7,j*1.5),Vector3(.1,1.25,.075),wood)
+			block(Vector3(side*3.62,1.78,j*1.5),Vector3(.1,.065,1.2),wood)
+			block(Vector3(side*3.62,1.09,j*1.5),Vector3(.31,.1,1.32),snow)
+	block(Vector3(0,1,3.04),Vector3(1.3,2.4,0.12),bark)
 	var lamp = OmniLight3D.new()
 	house.add_child(lamp)
 	lamp.position = Vector3(0,2,4)
@@ -212,23 +208,24 @@ func chalet(parent,s):
 		sill_light.light_energy = 2.1
 		sill_light.light_volumetric_fog_energy = 1.8
 		for i in 2:
-			block(house,Vector3(side*3.67,1.7,(i*2-1)*1.5),Vector3(.1,1.36,.06),wood)
+			block(Vector3(side*3.67,1.7,(i*2-1)*1.5),Vector3(.1,1.36,.06),wood)
 		for j in 5:
-			block(house,Vector3(side*3.6,.15+j*.16,3.57),Vector3(.28,.155,1.16),wood)
-		block(house,Vector3(side*1.14,1.58,4.31),Vector3(.146,2.9,.146),wood)
-		block(house,Vector3(side*.75,2.91,3.98),Vector3(1.73,.19,2.22),bark,-side*.32)
-		block(house,Vector3(side*.75,3.065,3.98),Vector3(1.75,.155,2.28),snow,-side*.32)
-	for j in 3: block(house,Vector3(0,.27-j*.128,4.06+j*.41),Vector3(2.61,.19,1.64),wood)
+			block(Vector3(side*3.6,.15+j*.16,3.57),Vector3(.28,.155,1.16),wood)
+		block(Vector3(side*1.14,1.58,4.31),Vector3(.146,2.9,.146),wood)
+		block(Vector3(side*.75,2.91,3.98),Vector3(1.73,.19,2.22),bark,-side*.32)
+		block(Vector3(side*.75,3.065,3.98),Vector3(1.75,.155,2.28),snow,-side*.32)
+	for j in 3: block(Vector3(0,.27-j*.128,4.06+j*.41),Vector3(2.61,.19,1.64),wood)
 	for x in [-4.56,4.56]:
 		for i in 8:
 			var z = 2.8-i*1.4
-			block(house,Vector3(x,.66,z),Vector3(.16,1.65,.16),wood)
-			block(house,Vector3(x,1.515,z),Vector3(.19,.084,.19),snow)
+			block(Vector3(x,.66,z),Vector3(.16,1.65,.16),wood)
+			block(Vector3(x,1.515,z),Vector3(.19,.084,.19),snow)
 			if i:
 				for dy in [.66,1.18]:
-					block(house,Vector3(x,dy,z+.70),Vector3(.095,.135,1.42),wood)
-					block(house,Vector3(x,dy+.09,z+.70),Vector3(.129,.057,1.42),snow)
+					block(Vector3(x,dy,z+.70),Vector3(.095,.135,1.42),wood)
+					block(Vector3(x,dy+.09,z+.70),Vector3(.129,.057,1.42),snow)
 
+	scenery.flush(house)
 
 # Near trees get a tapered trunk, individual limbs and rounded loads of snow.
 func branch(st,start,end,radius,tint,bulge):
@@ -346,17 +343,8 @@ func verge(node,start):
 			var size = rng.randf_range(.52,1.24)
 			var basis = Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3(size,rng.randf_range(.58,1.22)*size,size))
 			transforms.append(Transform3D(basis,p))
-		if transforms.is_empty(): continue
-		var batch = MultiMesh.new()
-		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.mesh = brush[kind]
-		batch.instance_count = transforms.size()
-		for j in transforms.size(): batch.set_instance_transform(j,transforms[j])
-		var patch = MultiMeshInstance3D.new()
-		patch.layers = 8
-		patch.multimesh = batch
-		update_boughs(patch)
-		node.add_child(patch)
+		var patch = Instances.group(node,brush[kind],transforms,null,8)
+		if patch: update_boughs(patch)
 
 func height(s,x):
 	var r = absf(x)
@@ -454,9 +442,11 @@ func terrain(node,start):
 			var p = start+n
 			var side = -signf(bend(p))
 			var pos = at(p)+right(p)*side*4.25
-			block(node,pos+Vector3.UP*.43,Vector3(.095,1.19,.095),wood)
-			block(node,pos+Vector3.UP*.89,Vector3(.102,.12,.102),reflector)
-			block(node,pos+Vector3.UP*1.04,Vector3(.125,.055,.125),snow)
+			block(pos+Vector3.UP*.43,Vector3(.095,1.19,.095),wood)
+			block(pos+Vector3.UP*.89,Vector3(.102,.12,.102),reflector)
+			block(pos+Vector3.UP*1.04,Vector3(.125,.055,.125),snow)
+
+	scenery.flush(node)
 
 func set_detail(value):
 	detail = value
@@ -484,6 +474,7 @@ func build(index:int):
 	var node = Node3D.new()
 	add_child(node)
 	chunks[index] = node
+	shoulders.build(self,node,posmod(index,path.size()/STEP))
 	if highway:
 		freeway.build(self,node,posmod(index,960))
 		return
@@ -494,9 +485,6 @@ func build(index:int):
 	drift(node,start)
 	verge(node,start)
 	for type in 6:
-		var batch = MultiMesh.new()
-		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.mesh = firs[type]
 		var transforms = []
 		var near = [[],[],[],[]]
 		for i in [31,31,31,15,28,14][type]:
@@ -520,23 +508,11 @@ func build(index:int):
 			var tree_pose = Transform3D(basis,at(s)+right(s)*x+Vector3.UP*(h-.33))
 			transforms.append(tree_pose)
 			if type<3 and absf(x)<9.8: near[floori((s-start)/16.0)%4].append(tree_pose)
-		batch.instance_count = transforms.size()
-		for i in transforms.size(): batch.set_instance_transform(i,transforms[i])
-		var group = MultiMeshInstance3D.new()
-		group.multimesh = batch
-		node.add_child(group)
+		Instances.group(node,firs[type],transforms)
 		for cluster in near:
 			if cluster.is_empty(): continue
-			var detailed = MultiMesh.new()
-			detailed.transform_format = MultiMesh.TRANSFORM_3D
-			detailed.mesh = limbs[type]
-			detailed.instance_count = cluster.size()
-			for i in cluster.size(): detailed.set_instance_transform(i,cluster[i])
-			var branches = MultiMeshInstance3D.new()
-			branches.multimesh = detailed
-			branches.layers = 8
-			update_boughs(branches)
-			node.add_child(branches)
+			var branches = Instances.group(node,limbs[type],cluster,null,8)
+			if branches: update_boughs(branches)
 	var offset = posmod(38-start,800)
 	if offset<64: chalet(node,start+offset)
 

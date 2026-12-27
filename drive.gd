@@ -259,7 +259,7 @@ func update_lights(dt):
 	else:
 		flakes.visible = true
 	cabin_flash.light_energy = intensity
-	env.tonemap_exposure = [.80,.90,1.,1.1,1.2][graphics.values[9]]*(1.+.21*tunnel-.12*traffic.glare)
+	env.tonemap_exposure = [.80,.90,1.,1.1,1.2][graphics.values[10]]*(1.+.21*tunnel-.12*traffic.glare)
 	env.glow_intensity = .69+.29*traffic.glare
 
 func toggle_cruise():
@@ -327,8 +327,8 @@ func save_wipers():
 	graphics.save(cabin.screen.mode)
 
 func menu_action(hit):
-	if hit>=20 and hit<20+graphics.TITLES.size()*2:
-		graphics.step((hit-20)>>1,-1 if hit%2==0 else 1,self)
+	if hit>=hud.GRAPHICS_BASE and hit<hud.GRAPHICS_BASE+graphics.TITLES.size()*2:
+		graphics.step((hit-hud.GRAPHICS_BASE)>>1,-1 if hit%2==0 else 1,self)
 		return
 	match hit:
 		46: routes_open = true

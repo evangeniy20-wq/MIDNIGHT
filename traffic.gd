@@ -19,6 +19,7 @@ var density = 2
 var spacing = 93.
 
 func clear():
+	models.batches.clear()
 	for a in cars: a.node.free()
 	cars.clear()
 	rush = Vector2.ZERO
@@ -183,12 +184,12 @@ func sync(d):
 		var dist = absf(a.s-d.s)
 		if a.has("beacon"):
 			a.beacon.visible = fmod(d.weather.age,1.08)<.17 or (fmod(d.weather.age,1.08)>.29 and fmod(d.weather.age,1.08)<.44)
-		a.brake.visible = a.slow
 		a.stop.visible = dist<51.
 		a.stop.light_energy = 1.45 if a.slow else .31
 		a.beam.visible = dist<100.
-		a.spray.visible = dist<60. and a.v>8. and not d.road.freeway.tunnel(a.s)
-		for j in 2: a.blink[j].visible = (a.dest-a.lane==2*j-1 and fmod(a.signal_age,.74)<.39)
+		var spray = dist<60. and a.v>8. and not d.road.freeway.tunnel(a.s)
+		models.submit(self,a,a.s-d.s,spray)
+	models.batches.commit()
 
 func advance(d,dt):
 	if density==0: return

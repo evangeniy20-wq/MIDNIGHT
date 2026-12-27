@@ -19,6 +19,7 @@ func capture():
 	root.add_child(driver)
 	driver.parked = false
 	driver.set_physics_process(false)
+	driver.graphics.traffic = 3
 	driver.select_route(true)
 	driver.cabin.sync(driver,true)
 	await shot("HIGHWAY",4)

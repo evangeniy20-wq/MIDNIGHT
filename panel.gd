@@ -28,18 +28,19 @@ const MAIN = [0,46,1,2,15,3]
 const ROUTES = [47,48,49,50,51]
 const LEFT = 96
 const WIDTH = 554
-const ROW = 49
+const ROW = 46
+const GRAPHICS_BASE = 60
 
 func area(i):
 	if i in MAIN: return Rect2(95,size.y*.424+MAIN.find(i)*62,403,53)
 	if i in [47,48]: return Rect2(96,186+106*(i-47),535,92)
-	if i>=49: return Rect2(96,435+(i-49)*55,555,52)
+	if i in [49,50,51]: return Rect2(96,435+(i-49)*55,555,52)
 	if i in CABIN or i==13:
 		var y_cabin = 167+CABIN.find(12 if i==13 else i)*51
 		if i in [12,13]: return Rect2(506+(i-12)*75,y_cabin,69,46)
 		return Rect2(95,y_cabin,555,49)
-	if i>=20:
-		var y_row = 238+((i-20)>>1)*ROW
+	if i>=GRAPHICS_BASE:
+		var y_row = 238+((i-GRAPHICS_BASE)>>1)*ROW
 		return Rect2(LEFT+WIDTH-(227 if i%2==0 else 47),y_row,47,ROW-1)
 	if i>=16: return Rect2(LEFT+(i-16)*188,162,178,50)
 	return Rect2(95,36,150,44)
@@ -54,7 +55,7 @@ func item_at(point):
 			if area(i).has_point(point): return i
 		for i in driver.graphics.KEYS.size():
 			var row = Rect2(LEFT,238+i*ROW,WIDTH,ROW)
-			if row.has_point(point): return 20+i*2+int(not area(20+i*2).has_point(point))
+			if row.has_point(point): return GRAPHICS_BASE+i*2+int(not area(GRAPHICS_BASE+i*2).has_point(point))
 		return -1
 	for i in (CABIN+[4,13] if driver.settings_open else MAIN):
 		if area(i).has_point(point): return i
@@ -130,7 +131,7 @@ func _graphics(hot):
 		draw_rect(r,AMBER if j==preset else Color("37495e") if hot==16+j else Color("172434"))
 		text_at(r.get_center()+Vector2(0,7),g.PRESET_NAMES[j],21,INK if j==preset else Color.WHITE,true)
 	for j in g.KEYS.size():
-		var i = 20+j*2
+		var i = GRAPHICS_BASE+j*2
 		var row = Rect2(LEFT,area(i).position.y,WIDTH,ROW)
 		if hot==i or hot==i+1: draw_rect(row,Color("1d2c3b"))
 		draw_line(row.end-Vector2(WIDTH,0),row.end,Color("303a44"))
@@ -204,7 +205,7 @@ func _draw():
 			return
 		text_at(Vector2(480,138),"AUX   %02d%%      %d°C   %s     −12°C" % [roundi(driver.volume*100),c.temperature,"MAX" if c.defrost else "F"+str(c.fan)],38,AMBER,true)
 		return
-	if driver.graphics.values[10]:
+	if driver.graphics.values[11]:
 		draw_rect(Rect2(w-140,24,112,42),Color(0,0,0,.62))
 		text_at(Vector2(w-84,52),"%d FPS" % Engine.get_frames_per_second(),20,Color.WHITE,true)
 	if not driver.parked:
@@ -222,7 +223,7 @@ func _draw():
 	if driver.settings_open:
 		_settings(active)
 		return
-	text_at(Vector2(98,h*.174),"M I D N I G H T    /    0 9",18,AMBER)
+	text_at(Vector2(98,h*.174),"M I D N I G H T    /    0 . 1 0",18,AMBER)
 	text_at(Vector2(88,h*.292),"ПОЛНОЧЬ",90)
 	text_at(Vector2(98,h*.36),"Ночная трасса     /     61,4 км     /     BMW E39" if driver.highway else "Зимний перевал     /     32 км     /     BMW E39",19,Color("becada"))
 	for i in MAIN:

@@ -15,8 +15,8 @@ var red = material("ff391a",.3,.0,1.8)
 var blue = Finish.roadside(2,"074377")
 var cyan = material("39cccc",.25,.0,2.)
 var cafe = Finish.roadside(3,"ffac56")
-var batches = {}
-var cube = BoxMesh.new()
+const Instances = preload("res://instances.gd")
+var scenery = Instances.new()
 
 func material(hex,rough=.8,metal=.0,light=.0):
 	var m = StandardMaterial3D.new()
@@ -59,21 +59,7 @@ func frame(road,s):
 
 # Collect road furniture of the same finish into one instanced draw per section.
 func box(t,x,y,z,w,h,d,m):
-	if not batches.has(m): batches[m] = []
-	batches[m].append(Transform3D(t.basis.scaled_local(Vector3(w,h,d)),t*Vector3(x,y,z)))
-
-func flush(node):
-	for m in batches:
-		var mesh = MultiMesh.new()
-		mesh.transform_format = MultiMesh.TRANSFORM_3D
-		mesh.mesh = cube
-		mesh.instance_count = batches[m].size()
-		for i in mesh.instance_count: mesh.set_instance_transform(i,batches[m][i])
-		var group = MultiMeshInstance3D.new()
-		group.multimesh = mesh
-		group.material_override = m
-		node.add_child(group)
-	batches.clear()
+	scenery.box(m,Transform3D(t.basis.scaled_local(Vector3(w,h,d)),t*Vector3(x,y,z)))
 
 func lamp(node,t,p,color,energy,radius):
 	var light = OmniLight3D.new()
@@ -218,7 +204,7 @@ func build(road,node,index):
 			var arch = frame(road,start+(3 if zone in [17,73] else 61))
 			box(arch,0,12,0,52,10,5.4,concrete)
 			for side in [-1,1]: box(arch,side*17.6,3,0,17,8,5.4,concrete)
-		flush(node)
+		scenery.flush(node)
 		return
 	var mid = frame(road,start+32)
 	if zone in [5,32,90]: flyover(node,mid)
@@ -234,29 +220,18 @@ func build(road,node,index):
 			for i in 5:
 				var p = mid.translated_local(Vector3(side*rng.randf_range(70,174),0,rng.randf_range(-32,32)))
 				var h = rng.randf_range(18,73)
-				var highrise = MeshInstance3D.new()
-				var tower = BoxMesh.new()
-				tower.size = Vector3(19,h+12,17)
-				highrise.mesh = tower
-				highrise.material_override = city
-				highrise.transform = p.translated_local(Vector3(0,h*.5-6,0))
-				node.add_child(highrise)
+				box(p,0,h*.5-6,0,19,h+12,17,city)
 				box(p,0,h+.25,0,.31,.52,.31,red)
 	if bridge:
 		box(mid,0,-1.,0,18,1.9,65,concrete)
 		box(mid,0,-10,0,294,.2,65,steel)
 	elif not zone in [2,29,65]:
 		for kind in 3:
-			var trees = MultiMesh.new()
-			trees.mesh = road.firs[kind+3]
-			trees.transform_format = MultiMesh.TRANSFORM_3D
-			trees.instance_count = 4 if urban else 31
-			for i in trees.instance_count:
+			var poses = []
+			for i in (4 if urban else 31):
 				var p = frame(road,start+64*rng.randf()).translated_local(Vector3((1 if i%2 else -1)*rng.randf_range(13,43),.1,0))
 				var factor = rng.randf_range(.4,1.37)
 				p.basis = Basis(Vector3.UP,TAU*rng.randf()).scaled(Vector3.ONE*factor)
-				trees.set_instance_transform(i,p)
-			var grove = MultiMeshInstance3D.new()
-			grove.multimesh = trees
-			node.add_child(grove)
-	flush(node)
+				poses.append(p)
+			Instances.group(node,road.firs[kind+3],poses)
+	scenery.flush(node)

@@ -16,23 +16,34 @@ var parts = {}
 var cube = BoxMesh.new()
 var disc = CylinderMesh.new()
 var effects = []
+var indicators = BoxMesh.new()
+var brakes = BoxMesh.new()
+var batches = preload("res://instances.gd").new()
 var reflections = []
 
 func _init():
 	disc.radial_segments = 24
+	indicators.material = amber
+	brakes.material = tail
 	for i in 2:
 		var reflect = ShaderMaterial.new()
 		reflect.shader = preload("res://reflection.gdshader")
 		reflect.set_shader_parameter("grain",preload("res://textures/snow.webp"))
 		reflect.set_shader_parameter("rear",i==1)
-		reflections.append(reflect)
+		var plane = PlaneMesh.new()
+		plane.size = Vector2(1.63,7.8)
+		plane.material = reflect
+		reflections.append(plane)
 	for i in 3:
 		var mat = ShaderMaterial.new()
 		mat.shader = preload("res://halo.gdshader")
 		mat.set_shader_parameter("rear",i==1)
 		mat.set_shader_parameter("plume",i==2)
 		mat.set_shader_parameter("cloud",preload("res://textures/powder.webp"))
-		effects.append(mat)
+		var quad = QuadMesh.new()
+		quad.size = Vector2.ONE
+		quad.material = mat
+		effects.append(quad)
 
 func finish(hex,r,m=0.,e=0.):
 	var mat = StandardMaterial3D.new()
@@ -82,10 +93,10 @@ func shell(profiles,m):
 					mesh.add_vertex(corners[n])
 		previous = row
 
-func body(kind,hue):
-	var key = kind*10+hue
+func body(kind):
+	var key = kind
 	if templates.has(key): return templates[key]
-	var paint = Finish.vehicle(0,PAINT[hue])
+	var paint = Finish.vehicle(0,"ffffff")
 	var heavy = kind>=2
 	var bus = kind==3
 	var l = [2.33,2.44,6.,5.4][kind]
@@ -185,56 +196,11 @@ func body(kind,hue):
 	return mesh
 
 
-func glow(node,p,size,idx):
-	var quad = QuadMesh.new()
-	quad.size = size
-	quad.material = effects[idx]
-	var item = MeshInstance3D.new()
-	item.mesh = quad
-	item.position = p
-	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.add_child(item)
-	return item
-
 func create(kind,hue):
-	var node = MeshInstance3D.new()
-	node.mesh = body(kind,hue)
+	var node = Node3D.new()
 	var l = [2.33,2.44,6.,5.4][kind]
 	var x = 1. if kind>=2 else .67
 	var y = .81 if kind>=2 else .72
-	var brake = MeshInstance3D.new()
-	brake.mesh = cube
-	brake.material_override = tail
-	brake.position = Vector3(0,1.03,l+.081)
-	brake.scale = Vector3(.39,.051,.035)
-	brake.visible = false
-	node.add_child(brake)
-	var blinkers = []
-	for side in [-1,1]:
-		glow(node,Vector3(side*x,y,-l-.116),Vector2(2.82,1.65),0)
-		glow(node,Vector3(side*x,y,l+.114),Vector2(1.53,.81),1)
-		var blink = MeshInstance3D.new()
-		blink.mesh = cube
-		blink.material_override = amber
-		blink.position = Vector3(side*(x+.112),y+.097,l+.112)
-		blink.scale = Vector3(.15,.058,.032)
-		blink.visible = false
-		node.add_child(blink)
-		blinkers.append(blink)
-		var streak = MeshInstance3D.new()
-		var surface = PlaneMesh.new()
-		surface.size = Vector2(1.63,7.8)
-		surface.material = reflections[1]
-		streak.mesh = surface
-		streak.position = Vector3(side*x,.019,l+3.9)
-		streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.add_child(streak)
-		var incoming = streak.duplicate()
-		incoming.position.z *= -1.
-		incoming.rotation.y = PI
-		incoming.material_override = reflections[0]
-		node.add_child(incoming)
-	var spray = glow(node,Vector3(0,.29,l+.51),Vector2(x*4.8,1.1),2)
 	var beam = SpotLight3D.new()
 	beam.position = Vector3(0,.82,-l-.2)
 	beam.rotation_degrees.x = -6
@@ -255,7 +221,30 @@ func create(kind,hue):
 	stop.light_specular = .014
 	stop.light_cull_mask = 13
 	node.add_child(stop)
-	return {"node":node,"half":l,"width":x+.28,"brake":brake,"blink":blinkers,"spray":spray,"beam":beam,"stop":stop}
+	return {"node":node,"half":l,"width":x+.28,"beam":beam,"stop":stop,
+		"body":body(kind),"colour":Color(PAINT[hue]).srgb_to_linear(),"lights_y":y}
+
+# Body, brake lights, indicators, spray and streaks are independent streams.
+# Only real lights retain a per-car node. The same pose feeds all three mirrors.
+func submit(parent,a,dz,spray):
+	var pose = a.node.transform
+	var section = floori((dz+56.)/144.)
+	batches.put(parent,section,a.body,pose,a.colour)
+	var x = a.width-.28
+	var y = a.lights_y
+	var l = a.half
+	if a.slow:
+		batches.put(parent,section,brakes,pose.translated_local(Vector3(0,1.03,l+.081)).scaled_local(Vector3(.39,.051,.035)))
+	if a.dest!=a.lane and fmod(a.signal_age,.74)<.39:
+		var side = a.dest-a.lane
+		batches.put(parent,section,indicators,pose.translated_local(Vector3(side*(x+.112),y+.097,l+.112)).scaled_local(Vector3(.15,.058,.032)))
+	if spray:
+		batches.put(parent,section,effects[2],pose.translated_local(Vector3(0,.29,l+.51)).scaled_local(Vector3(x*4.8,1.1,1.)))
+	for side in [-1,1]:
+		batches.put(parent,section,effects[0],pose.translated_local(Vector3(side*x,y,-l-.116)).scaled_local(Vector3(2.82,1.65,1.)))
+		batches.put(parent,section,effects[1],pose.translated_local(Vector3(side*x,y,l+.114)).scaled_local(Vector3(1.53,.81,1.)))
+		batches.put(parent,section,reflections[0],pose.translated_local(Vector3(side*x,.019,-l-3.9)).rotated_local(Vector3.UP,PI))
+		batches.put(parent,section,reflections[1],pose.translated_local(Vector3(side*x,.019,l+3.9)))
 
 func beacon(a):
 	var bar = MeshInstance3D.new()

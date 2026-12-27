@@ -3,7 +3,8 @@ uniform sampler2D pattern : repeat_enable,filter_linear_mipmap_anisotropic;
 varying vec3 local;
 varying float seed;
 void vertex(){
-	local=VERTEX;
+	// A unit cube stretched per tower still has metre-scaled windows.
+	local=VERTEX*vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	seed=fract(dot(MODEL_MATRIX[3].xz,vec2(.0468,.1472)));
 }
 float hash(vec2 p){

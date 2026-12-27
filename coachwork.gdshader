@@ -3,10 +3,12 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D pattern : repeat_enable,filter_linear_mipmap_anisotropic;
 uniform int style;
 uniform vec3 tint : source_color;
+varying vec3 paint_colour;
 varying vec3 point;
 varying vec3 face;
 
 void vertex(){
+	paint_colour=INSTANCE_CUSTOM.rgb;
 	point=VERTEX;
 	face=NORMAL;
 }
@@ -33,6 +35,7 @@ void fragment(){
 	float highlight=.0;
 	vec3 extra=vec3(0.);
 	if(style==0){
+		colour=paint_colour;
 		float dirt=clamp(slush*(.32+.36*spray+.19*drips)+.095*drips+.069*spray,0.,.9);
 		float chrome=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
 		float side=smoothstep(.78,.97,f.x);
