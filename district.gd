@@ -176,7 +176,13 @@ func crossing(node,e):
 		box(a,0,2.,0,.11,4.,.11,poles)
 		box(a,0,3.58,0,1.02,1.02,.08,road.reflector)
 		box(a,0,3.58,.052,.83,.83,.03,sign)
-		label(node,a,Vector3(0,3.45,.092),"▲",.008)
+		label(node,a,Vector3(0,3.58,.092),"▲",.011)
+		box(a,0.,3.66,.111,.072,.076,.023,dark)
+		box(a,0.,3.55,.111,.064,.148,.023,dark)
+		for hand in [-1,1]:
+			var leg = a.translated_local(Vector3(.048*hand,3.44,.111)).rotated_local(Vector3.BACK,hand*.59)
+			box(leg,0,0,0,.043,.182,.025,dark)
+			box(a,.081*hand,3.55,.111,.123,.039,.025,dark)
 		if e[4]:
 			box(a,-.52,4.39,0,1.18,.09,.1,dark)
 			box(a,-1.,4.39,0,.48,1.3,.27,dark)
@@ -212,11 +218,11 @@ func landmark(node,key,trees):
 			var r = 4.12*(1.-j/178.)
 			box(tree,cos(.65*j)*r,1.34+.109*j,sin(.65*j)*r,.155,.16,.155,amber if j%4 else red)
 		f.lamp(node,tree,Vector3(0,6.,2.),"ffbb72",3.,17.)
-		board(node,frame(Vector2(422.6,366.),Vector2(-.056,-1.)),"↑  ЦЕНТР    •    ВОКЗАЛ  →",8.5)
+		board(node,frame(Vector2(425.8,357.),Vector2(-.056,-1.)),"↑  ЦЕНТР    •    ВОКЗАЛ  →",8.5)
 	if key==Vector2i(-4,6):
 		board(node,frame(Vector2(-477.,817.),Vector2(-.256,-1.)),"ул. КИРОВА    ↑",5.4)
 	if key==Vector2i(3,-1):
-		board(node,frame(Vector2(504.,-11.),Vector2(1.,.254)),"СТАНЦИЯ    ↑",5.4)
+		board(node,frame(Vector2(490.,-12.1),Vector2(1.,.254)),"СТАНЦИЯ    ↑",5.4)
 	if key==Vector2i(8,17):
 		var t = frame(Vector2(1087.,2234.),Vector2(.92,-.39))
 		for x in [-8.,8.]:
@@ -238,6 +244,8 @@ func build(node,data,walls,key):
 		obj.mesh = st.commit()
 		node.add_child(obj)
 	for e in data.get("trees",[]):
+		var by_gate = Vector2(e[0]-1087.,e[1]-2234.).rotated(-1.167)
+		if absf(by_gate.x)<13. and absf(by_gate.y)<22.: continue
 		var base = Basis(Vector3.UP,e[0]).scaled(Vector3.ONE*e[3])
 		trees[int(e[2])].append(Transform3D(base,Vector3(e[0],0.,e[1])))
 	for e in data.get("posts",[]):lamp(node,e)

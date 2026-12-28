@@ -230,6 +230,7 @@ func _ready():
 func select_route(enabled,town=false):
 	urban = town
 	graphics.urban = town
+	env.sky.sky_material.set_shader_parameter("urban",urban)
 	highway = enabled and not urban
 	graphics.highway = highway
 	road.visible = not urban

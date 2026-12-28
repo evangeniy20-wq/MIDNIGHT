@@ -279,6 +279,10 @@ func city_chart():
 		text_at(p+Vector2(24,41),str(j+1),22,AMBER)
 		text_at(p+Vector2(71,41),city.STARTS[j][0],23,AMBER if selected else Color.WHITE)
 		var m = axis+city.STARTS[j][1]*scale_m
+		if m.distance_to(axis+city.pos*scale_m)<31.:
+			var tag = m+Vector2(-39.,14.)
+			draw_line(m,tag,Color("d4e5ed"),1.5,true)
+			m = tag
 		draw_circle(m,14,AMBER if selected else Color("e6e9e9"))
 		text_at(m+Vector2(0,6),str(j+1),16,INK,true)
 	map_arrow(axis+city.pos*scale_m)

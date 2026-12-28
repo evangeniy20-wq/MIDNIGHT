@@ -32,11 +32,16 @@ vec4 street(vec2 p){
 	return result;
 }
 void vertex(){
+	// Keep the near grid at 25 cm pitch. 16 m origin updates preserve
+	// alignment under the wheels, and the distant mesh covers all mirrors.
+	vec2 grid=abs(VERTEX.xz);
+	vec2 spatial_grid=min(grid,vec2(192.))*.25+clamp(grid-192.,0.,128.)*.5+max(grid-320.,vec2(0.))*(304./96.);
+	VERTEX.xz=sign(VERTEX.xz)*spatial_grid;
 	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;
 	float edge=street(world).x;
 	float noise=textureLod(noise_tex,world*.036,1.).r;
 	VERTEX.y=.115*smoothstep(-.4,.34,edge)
-		+(.16+.51*noise)*smoothstep(-.31,.84,edge)*(1.-smoothstep(.85,1.94,edge))
+		+(.12+.46*noise)*smoothstep(-.32,.93,edge)*(1.-smoothstep(.93,2.13,edge))
 		+smoothstep(3.,7.,edge)*(.11+.38*noise);
 }
 void fragment(){
@@ -64,7 +69,7 @@ void fragment(){
 	float rut=1.-smoothstep(.14,.46,track);
 	float water=clamp(.19+.32*rut+rain*.34+.64*(grain.r-.48),.04,.91);
 	float snowline=smoothstep(-1.6,.15,edge+.6*(grain.r-.5));
-	float powder=smoothstep(.33,.86,.54*grain.r+.32*grain.b+.27*storm+.09*step(w,3.6)-.28*rut+.16*crystals.y);
+	float powder=smoothstep(.28,.82,.54*grain.r+.32*grain.b+.27*storm+.09*step(w,3.6)-.28*rut+.16*crystals.y);
 	float cover=mix(powder*.81,1.,snowline);
 	float walk=smoothstep(1.38,1.95,edge)*(1.-smoothstep(3.28,3.94,edge));
 	vec2 slab=abs(fract(world*1.24)-.5);

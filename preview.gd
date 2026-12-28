@@ -19,10 +19,11 @@ func capture():
 	d.parked = false
 	d.set_physics_process(false)
 	d.select_route(false,true)
-	for view in [["CENTRE",0,-.17,.064],["KIROVA",1,-.28,.157],["STATION",2,0.,.05],["PARK",3,.21,.045],["LUNNAYA",4,.07,.095],["SQUARE",0,-.96,.087]]:
+	for view in [["CENTRE",0,-.17,.064],["KIROVA",1,-.28,.157],["STATION",2,0.,.05],["PARK",3,.49,.055],["LUNNAYA",4,.07,.095],["SQUARE",0,-1.47,.112]]:
 		d.city.start = view[1]
 		d.reset_car()
-		if view[0]=="SQUARE":d.city.pos = Vector2(417.4,352.)
+		if view[0]=="SQUARE":d.city.pos = Vector2(418.1,354.)
+		if view[0]=="PARK":d.city.pos = Vector2(1041.,2207.)
 		if view[0]=="LUNNAYA":
 			d.weather.choose(8,d)
 			d.weather.advance(12.,d)
@@ -34,7 +35,7 @@ func capture():
 		d.flakes.advance(1.7,-d.car.global_basis.z*6.)
 		d.update_lights(1.)
 		d.cabin.sync(d,true)
-		await shot(view[0],3)
+		await shot(view[0],2)
 	d.menu(true)
 	d.city.map_open = true
 	await shot("PLAN",2)
