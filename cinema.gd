@@ -36,7 +36,7 @@ func style(profile,intensity,film):
 func atmosphere(driver):
 	var env = driver.env
 	var weather = driver.weather
-	var highway = driver.highway
+	var highway = driver.highway or driver.urban
 	var under = driver.tunnel
 	var density = weather.density
 	# Fade exterior weather out at the portal. Keep a little dry haze in
@@ -64,4 +64,3 @@ func expose(driver,dt):
 	var rate = 6.4 if target<adaptation else 2.45
 	adaptation = lerpf(adaptation,target,1.-exp(-dt*rate))
 	driver.env.tonemap_exposure = [.80,.90,1.,1.1,1.2][driver.graphics.values[11]]*adaptation
-

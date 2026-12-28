@@ -1,5 +1,7 @@
 extends Node3D
 var highway = false
+var urban = false
+var city = preload("res://domodedovo.gd").new()
 var traffic = preload("res://traffic.gd").new()
 var cabin_flash = OmniLight3D.new()
 var tunnel = 0.
@@ -57,6 +59,7 @@ var roof_light = OmniLight3D.new()
 
 func _ready():
 	add_child(road)
+	add_child(city)
 	add_child(traffic)
 	car.add_child(cabin_flash)
 	cabin_flash.position = Vector3(-.25,1.66,-.83)
@@ -221,13 +224,23 @@ func _ready():
 	hud.driver = self
 	layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	select_route(graphics.highway)
+	select_route(graphics.highway,graphics.urban)
 	graphics.apply(self)
 
-func select_route(enabled):
-	highway = enabled
-	graphics.highway = enabled
-	road.switch_route(enabled)
+func select_route(enabled,town=false):
+	urban = town
+	graphics.urban = town
+	highway = enabled and not urban
+	graphics.highway = highway
+	road.visible = not urban
+	road.set_process(not urban)
+	if urban:
+		city.prepare(self)
+		city.visible = true
+		weather.choose(0,self)
+	else:
+		city.unload()
+		road.switch_route(highway)
 	beams()
 	s = 0.
 	tunnel = 0.
@@ -253,6 +266,9 @@ func reset_car():
 	head_pitch = 0.
 	heave = 0.
 	heave_v = 0.
+	if urban:
+		s = 0.
+		city.reset(self)
 	position_car()
 	traffic.reset(self)
 
@@ -275,6 +291,9 @@ func update_lights(dt):
 	graphics.bloom(self)
 
 func toggle_cruise():
+	if urban:
+		notice("В городе — ручное управление")
+		return
 	cruise = not cruise
 	if cruise and highway:
 		lane = 1.89 if offset<3.75 else 5.62
@@ -285,15 +304,15 @@ func notice(msg):
 
 func beams():
 	pool.light_energy = .68 if high else .41
-	pool.light_specular = .07 if highway else 1.
+	pool.light_specular = .07 if highway or urban else 1.
 	pool.rotation_degrees.x = -13 if high else -18
 	pool.spot_range = 68 if high else 38
 	for lamp in lamps:
-		lamp.light_specular = .13 if highway else 1.
+		lamp.light_specular = .13 if highway or urban else 1.
 		lamp.spot_range = 104 if high else 56
 		lamp.light_energy = 6.7 if high else 4.22
 		lamp.light_volumetric_fog_energy = 3.45 if high else 2.54
-		if highway:
+		if highway or urban:
 			lamp.light_energy *= .49
 			lamp.light_volumetric_fog_energy *= .84
 		lamp.spot_angle = 24. if high else 32.
@@ -324,6 +343,7 @@ func next_song():
 	status = "Формат не поддерживается"
 
 func menu(value):
+	city.map_open = false
 	if controls.active: controls.focus(false)
 	graphics_open = false
 	settings_open = false
@@ -345,9 +365,9 @@ func menu_action(hit):
 		return
 	match hit:
 		46: routes_open = true
-		47,48:
-			if highway!=(hit==47):
-				select_route(hit==47)
+		47,48,52:
+			if highway!=(hit==47) or urban!=(hit==52):
+				select_route(hit==47,hit==52)
 				save_wipers()
 			routes_open = false
 		49:
@@ -402,6 +422,27 @@ func menu_action(hit):
 
 func _input(e):
 	if picker.visible: return
+	if urban and not controls.active and e is InputEventKey and e.pressed and not e.echo:
+		if e.physical_keycode==KEY_F1 and (not parked or city.map_open):
+			var show_map = not city.map_open
+			menu(show_map)
+			city.map_open = show_map
+			return
+		if city.map_open:
+			if e.physical_keycode in [KEY_ESCAPE,KEY_ENTER]: menu(false)
+			elif e.physical_keycode>=KEY_1 and e.physical_keycode<=KEY_5:
+				city.start = e.physical_keycode-KEY_1
+				reset_car()
+				menu(false)
+			return
+	if city.map_open:
+		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+			var id = hud.city_hit(e.position)
+			if id>=0:
+				city.start = id
+				reset_car()
+				menu(false)
+		return
 	if controls.active:
 		if e is InputEventMouseMotion: return
 		if e is InputEventMouseButton and e.pressed:
@@ -479,7 +520,8 @@ func _input(e):
 				menu_action(49)
 				notice("Трафик   "+traffic.LEVELS[graphics.traffic])
 		KEY_Z:
-			navigation = not navigation
+			if urban: city.inset = not city.inset
+			else: navigation = not navigation
 		KEY_COMMA,KEY_PERIOD:
 			if highway:
 				graphics.limit = clampi(graphics.limit+(10 if e.physical_keycode==KEY_PERIOD else -10),60,160)
@@ -490,6 +532,9 @@ func held(key): return Input.is_physical_key_pressed(key)
 
 func drive(dt,gas,brake,hand,turn):
 	if gas or brake or hand or turn!=0: cruise = false
+	if urban:
+		city.travel(self,dt,gas,brake,hand,turn)
+		return
 	if highway:
 		motorway(dt,gas,brake,hand,turn)
 		return
@@ -568,9 +613,14 @@ func motorway(dt,gas,brake,hand,turn):
 	rpm = lerpf(rpm,maxf(790.+800.*int(gas),v*ratios[gear]),1.-exp(-dt*9.))
 
 func position_car():
-	road.stream(s)
-	car.position = road.at(s)+road.right(s)*offset
-	car.look_at(car.position+road.forward(s).rotated(Vector3.UP,-yaw))
+	if urban:
+		city.stream(self)
+		car.position = Vector3(city.pos.x,0.,city.pos.y)
+		car.rotation = Vector3(0,-yaw,0)
+	else:
+		road.stream(s)
+		car.position = road.at(s)+road.right(s)*offset
+		car.look_at(car.position+road.forward(s).rotated(Vector3.UP,-yaw))
 	var lean = clampf(spin*speed,-6,6)
 	camera.rotation = Vector3(look.y-0.055+head_pitch,look.x-spin*0.075,lean*0.003)
 	camera.position.x = -0.36-lean*0.004-0.095*sin(look.x)
@@ -594,6 +644,7 @@ func _physics_process(dt):
 	accel = lerpf(accel,clampf((speed-old_speed)/dt,-7.,5.),1.-exp(-dt*6.))
 	head_pitch = lerpf(head_pitch,accel*.0028,1.-exp(-dt*6.))
 	var bump = (sin(s*1.72)*.003+sin(s*.84)*.004+sin(s*4.9)*.001)*minf(1.,absf(speed)*.17)
+	if urban: bump *= .55
 	if highway:
 		bump *= .29
 		if posmod(floori(s/64.),96) in range(42,51): bump -= .008*exp(-pow(fposmod(s,16.)*2.,2.))

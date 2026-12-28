@@ -44,7 +44,7 @@ func detach():
 func sync(driver):
 	if not quality: return
 	var road = driver.road
-	var target = road.freeway.asphalt if driver.highway else road.ground
+	var target = driver.city.surface if driver.urban else road.freeway.asphalt if driver.highway else road.ground
 	if target!=receiver:
 		detach()
 		receiver = target
@@ -63,6 +63,9 @@ func sync(driver):
 	var along = (road.at(s+6.)-road.at(s-6.)).normalized()
 	var normal = road.right(s).cross(along).normalized()
 	var anchor = road.at(s)-normal*(0. if driver.highway else .055)
+	if driver.urban:
+		normal = Vector3.UP
+		anchor = Vector3.ZERO
 	var view = source.get_camera_transform()
 	var reflected = view.origin-2.*normal*normal.dot(view.origin-anchor)
 	# Negating the reflected up axis restores a right-handed camera. The
@@ -77,4 +80,3 @@ func sync(driver):
 	receiver.set_shader_parameter("planar_projection",eye.get_camera_projection()*Projection(relative))
 	receiver.set_shader_parameter("planar_eye",view.origin)
 	render_target_update_mode = SubViewport.UPDATE_ONCE
-

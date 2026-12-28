@@ -27,6 +27,7 @@ var values = PRESETS[2] + [2,0,1,3,1]
 var saved = true
 var traffic = 2
 var highway = true
+var urban = false
 var limit = 110
 var hands = 1
 var rate = 1
@@ -34,6 +35,7 @@ var dimmer = 2
 
 func restore(config):
 	traffic = clampi(int(config.get_value("drive","traffic",2)),0,3)
+	urban = bool(config.get_value("drive","urban",false))
 	highway = bool(config.get_value("drive","highway",true))
 	limit = clampi(int(config.get_value("drive","limit",110)),60,160)
 	hands = clampi(int(config.get_value("drive","hands",int(bool(config.get_value("drive","gloves",true))))),0,2)
@@ -45,6 +47,7 @@ func restore(config):
 
 func save(wipers):
 	var config = ConfigFile.new()
+	config.set_value("drive","urban",urban)
 	config.set_value("drive","traffic",traffic)
 	config.set_value("drive","highway",highway)
 	config.set_value("drive","limit",limit)
