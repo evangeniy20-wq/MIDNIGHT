@@ -7,12 +7,13 @@ var bare
 var red
 var poles
 var dark
-var green
 var white
 var snow
 var amber
 var sign
-var atlas
+var signals = [[],[]]
+var elapsed = 0.
+var phase = -1
 
 func setup(network):
 	road = network
@@ -20,12 +21,27 @@ func setup(network):
 	poles = f.steel
 	white = f.white
 	dark = f.dark
-	green = f.material("26f6ac",.3,0.,3.4)
 	red = f.red
 	amber = f.sodium
 	snow = road.snow
 	sign = f.material("10407c",.55,0.,.31)
 	bare = birch()
+	for group in signals:
+		for color in ["ff2920","ffb62b","26f6ac"]:
+			group.append(f.material(color,.29,0.,1.))
+	timing(0.)
+
+func timing(dt):
+	elapsed = fposmod(elapsed+dt,42.)
+	var next = (2 if elapsed>=21. else 0)+int(fposmod(elapsed,21.)>18.)
+	if next==phase:return
+	phase = next
+	for direction in 2:
+		var lit = 0 if direction!=(phase>>1) else 2 if phase%2==0 else 1
+		for j in 3:
+			var lamp_mat = signals[direction][j]
+			lamp_mat.albedo_color = lamp_mat.emission*(1. if lit==j else .025)
+			lamp_mat.emission_energy_multiplier = 4. if lit==j else 0.
 
 func v(p,h=0.):
 	return Vector3(p.x,h,p.y)
@@ -165,8 +181,7 @@ func crossing(node,e):
 			box(a,-.52,4.39,0,1.18,.09,.1,dark)
 			box(a,-1.,4.39,0,.48,1.3,.27,dark)
 			for j in 3:
-				var on = (absf(along.y)>.69 and j==2) or (absf(along.y)<=.69 and j==0)
-				box(a,-1.,4.79-.4*j,.16,.28,.28,.07,(green if j==2 else red) if on else poles)
+				box(a,-1.,4.79-.4*j,.16,.28,.28,.07,signals[int(absf(along.y)<.69)][j])
 
 func board(node,t,txt,width):
 	for x in [-width*.39,width*.39]:box(t,x,1.75,0,.085,3.5,.085,poles)

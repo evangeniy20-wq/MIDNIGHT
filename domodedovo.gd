@@ -18,6 +18,7 @@ var names = []
 var cells = {}
 var tiles = {}
 var active = {}
+var queue = []
 var last = Vector2i(-200,-200)
 var surface = ShaderMaterial.new()
 var walls = ShaderMaterial.new()
@@ -133,6 +134,7 @@ func reset(d):
 	d.look = Vector2.ZERO
 
 func travel(d,dt,gas,brake,hand,turn):
+	scene.timing(dt)
 	var v = d.speed
 	var slow = .39+.0024*v*v
 	if hand: v = move_toward(v,0.,dt*6.4)
@@ -174,8 +176,12 @@ func stream(d):
 	surface.set_shader_parameter("rain",1. if d.weather.mode==7 else 0.)
 	var key = tile(pos)
 	land.position = Vector3(round(pos.x/16.)*16.,0.,round(pos.y/16.)*16.)
-	if key==last:return
+	if key==last:
+		if not queue.is_empty(): build_tile(queue.pop_front())
+		return
+	var jump = (key-last).length_squared()>2
 	last = key
+	queue.clear()
 	for k in active.keys():
 		if maxi(absi(k.x-last.x),absi(k.y-last.y))>3:
 			active[k].free()
@@ -184,14 +190,19 @@ func stream(d):
 		for z in range(key.y-3,key.y+4):
 			var k = Vector2i(x,z)
 			if active.has(k) or not tiles.has(k):continue
-			var node = Node3D.new()
-			add_child(node)
-			scene.build(node,tiles[k],walls,k)
-			active[k] = node
+			if jump: build_tile(k)
+			else: queue.append(k)
+
+func build_tile(k):
+	var node = Node3D.new()
+	add_child(node)
+	scene.build(node,tiles[k],walls,k)
+	active[k] = node
 
 func unload():
 	for node in active.values():node.free()
 	active.clear()
+	queue.clear()
 	last = Vector2i(-200,-200)
 	map_open = false
 	visible = false
